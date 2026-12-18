@@ -1,273 +1,232 @@
-
-/* RUTA 360 - Gestión de vehículos */
+/* RUTA 360 · Vehículos y mantenimiento preventivo */
 document.addEventListener("DOMContentLoaded", () => {
   const db = window.RUTA360?.supabase;
   const content = document.getElementById("moduleContent");
-
   if (!db || !content) return;
 
-  // Cargar vehículos
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+
+  const fmt = value => Number(value || 0).toLocaleString("es-CL");
+  const serviceTypes = [
+    "Cambio de aceite","Filtro de aceite","Filtro de aire","Bujías",
+    "Cadena y lubricación","Kit de arrastre","Neumáticos","Pastillas de freno",
+    "Líquido de frenos","Refrigerante","Batería","Revisión general","Otro"
+  ];
+
+  async function getUser() {
+    const { data, error } = await db.auth.getUser();
+    if (error || !data?.user) throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");
+    return data.user;
+  }
+
   async function loadVehicles() {
-    content.innerHTML = `
-      <div class="info-tile">
-        <strong>MIS VEHÍCULOS</strong>
-        <span>Cargando tus vehículos...</span>
-      </div>`;
-
-    const { data, error } = await db
-      .from("vehicles")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      content.innerHTML =
-        `<p class="module-note">Error al cargar: ${escapeHTML(error.message)}</p>`;
-      return;
+    content.innerHTML = '<div class="info-tile"><strong>MI GARAJE</strong><span>Cargando vehículos y mantenimientos...</span></div>';
+    try {
+      const user = await getUser();
+      const { data, error } = await db.from("vehicles").select("*")
+        .eq("user_id", user.id).order("created_at", { ascending:false });
+      if (error) throw error;
+      await renderVehicles(data || [], user);
+    } catch (error) {
+      content.innerHTML = '<p class="module-note">Error al cargar: '+esc(error.message)+'</p>';
     }
-
-    renderVehicles(data || []);
   }
 
-  // Evitar insertar HTML peligroso
-  function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, char => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    })[char]);
-  }
-
-  // Mostrar formulario y vehículos
-  function renderVehicles(vehicles) {
+  async function renderVehicles(vehicles, user) {
     content.innerHTML = `
       <h3>MI GARAJE</h3>
-      <p>Registra tus vehículos y mantén sus datos organizados.</p>
-
+      <p>Registra tus vehículos y lleva el control de sus servicios y próximos mantenimientos.</p>
       <form id="vehicleForm" class="info-tile">
         <input type="hidden" id="vehicleId">
-
         <label>Tipo de vehículo</label>
         <select id="vehicleType" required>
           <option value="">Seleccionar tipo</option>
-          <option value="Motocicleta">Motocicleta</option>
-          <option value="Automóvil">Automóvil</option>
-          <option value="Camioneta">Camioneta</option>
-          <option value="Camión">Camión</option>
-          <option value="Otro">Otro</option>
+          <option>Motocicleta</option><option>Automóvil</option>
+          <option>Camioneta</option><option>Camión</option><option>Otro</option>
         </select>
-
-        <label>Marca</label>
-        <input id="vehicleBrand" required placeholder="Ej: BMW">
-
-        <label>Modelo</label>
-        <input id="vehicleModel" required placeholder="Ej: F 700 GS">
-
-        <label>Año</label>
-        <input id="vehicleYear" type="number"
-          min="1900" max="2100" placeholder="Ej: 2014">
-
-        <label>Patente</label>
-        <input id="vehiclePlate" placeholder="Ej: ABCD12">
-
-        <label>Kilometraje</label>
-        <input id="vehicleMileage" type="number" min="0" value="0">
-
+        <label>Marca</label><input id="vehicleBrand" required placeholder="Ej: BMW">
+        <label>Modelo</label><input id="vehicleModel" required placeholder="Ej: F 700 GS">
+        <label>Año</label><input id="vehicleYear" type="number" min="1900" max="2100" placeholder="Ej: 2014">
+        <label>Patente</label><input id="vehiclePlate" placeholder="Ej: ABCD12">
+        <label>Kilometraje actual</label><input id="vehicleMileage" type="number" min="0" value="0" required>
         <label>Combustible</label>
-        <select id="vehicleFuel">
-          <option value="">Seleccionar</option>
-          <option value="Gasolina">Gasolina</option>
-          <option value="Diésel">Diésel</option>
-          <option value="Eléctrico">Eléctrico</option>
-          <option value="Híbrido">Híbrido</option>
-          <option value="Otro">Otro</option>
-        </select>
-
-        <label>Observaciones</label>
-        <textarea id="vehicleNotes"
-          placeholder="Detalles de tu vehículo"></textarea>
-
-        <button class="primary-button" type="submit">
-          GUARDAR VEHÍCULO
-        </button>
-
-        <button id="cancelVehicleEdit"
-          class="secondary-button" type="button" hidden>
-          CANCELAR EDICIÓN
-        </button>
-
+        <select id="vehicleFuel"><option value="">Seleccionar</option><option>Gasolina</option><option>Diésel</option><option>Eléctrico</option><option>Híbrido</option><option>Otro</option></select>
+        <label>Observaciones</label><textarea id="vehicleNotes" placeholder="Detalles de tu vehículo"></textarea>
+        <button class="primary-button" type="submit">GUARDAR VEHÍCULO</button>
+        <button id="cancelVehicleEdit" class="secondary-button" type="button" hidden>CANCELAR EDICIÓN</button>
         <p id="vehicleMessage" class="feedback" role="status"></p>
       </form>
-
       <h3>VEHÍCULOS REGISTRADOS (${vehicles.length})</h3>
-      <div id="vehicleList"></div>
-    `;
+      <div id="vehicleList"></div>`;
 
     const list = document.getElementById("vehicleList");
-
-    if (!vehicles.length) {
-      list.innerHTML =
-        `<p class="module-note">Todavía no tienes vehículos registrados.</p>`;
-    } else {
-      list.innerHTML = vehicles.map(v => `
-        <article class="info-tile">
-          <strong>${escapeHTML(v.brand)} ${escapeHTML(v.model)}</strong>
-          <span>Tipo: ${escapeHTML(v.vehicle_type || "No indicado")}</span>
-          <span>Año: ${v.vehicle_year || "No indicado"}</span>
-          <span>Patente: ${escapeHTML(v.plate || "No indicada")}</span>
-          <span>Kilometraje:
-            ${Number(v.mileage || 0).toLocaleString("es-CL")} km
-          </span>
-          <span>Combustible:
-            ${escapeHTML(v.fuel_type || "No indicado")}
-          </span>
-          <span>${escapeHTML(v.notes || "")}</span>
-
-          <div class="vehicle-actions">
-            <button type="button" class="secondary-button"
-              data-edit="${escapeHTML(v.id)}">EDITAR</button>
-
-            <button type="button" class="sos-button"
-              data-delete="${escapeHTML(v.id)}">ELIMINAR</button>
-          </div>
-        </article>
-      `).join("");
+    if (!vehicles.length) list.innerHTML = '<p class="module-note">Todavía no tienes vehículos registrados.</p>';
+    for (const v of vehicles) {
+      const { data: records, error } = await db.from("maintenance_records")
+        .select("*").eq("vehicle_id", v.id).eq("user_id", user.id)
+        .order("service_date", { ascending:false }).order("created_at", { ascending:false });
+      if (error) {
+        list.insertAdjacentHTML("beforeend", vehicleCard(v, [], error.message));
+      } else {
+        list.insertAdjacentHTML("beforeend", vehicleCard(v, records || []));
+      }
     }
 
-    document.getElementById("vehicleForm")
-      .addEventListener("submit", saveVehicle);
+    document.getElementById("vehicleForm").addEventListener("submit", saveVehicle);
+    document.getElementById("cancelVehicleEdit").addEventListener("click", loadVehicles);
 
-    document.getElementById("cancelVehicleEdit")
-      .addEventListener("click", loadVehicles);
+    list.querySelectorAll("[data-edit]").forEach(button => button.addEventListener("click", () => {
+      const v = vehicles.find(item => item.id === button.dataset.edit);
+      if (!v) return;
+      $("vehicleId").value=v.id; $("vehicleType").value=v.vehicle_type||"";
+      $("vehicleBrand").value=v.brand||""; $("vehicleModel").value=v.model||"";
+      $("vehicleYear").value=v.vehicle_year||""; $("vehiclePlate").value=v.plate||"";
+      $("vehicleMileage").value=v.mileage||0; $("vehicleFuel").value=v.fuel_type||"";
+      $("vehicleNotes").value=v.notes||""; $("cancelVehicleEdit").hidden=false;
+      $("vehicleForm").scrollIntoView({behavior:"smooth"});
+    }));
 
-    // Editar vehículo
-    list.querySelectorAll("[data-edit]").forEach(button => {
-      button.addEventListener("click", () => {
-        const v = vehicles.find(
-          item => item.id === button.dataset.edit
-        );
+    list.querySelectorAll("[data-delete]").forEach(button => button.addEventListener("click", async () => {
+      if (!confirm("¿Eliminar este vehículo y sus registros de mantenimiento?")) return;
+      const { error } = await db.from("vehicles").delete()
+        .eq("id",button.dataset.delete).eq("user_id",user.id);
+      if (error) alert("No se pudo eliminar: "+error.message); else loadVehicles();
+    }));
 
-        if (!v) return;
-
-        document.getElementById("vehicleId").value = v.id;
-        document.getElementById("vehicleType").value = v.vehicle_type || "";
-        document.getElementById("vehicleBrand").value = v.brand || "";
-        document.getElementById("vehicleModel").value = v.model || "";
-        document.getElementById("vehicleYear").value = v.vehicle_year || "";
-        document.getElementById("vehiclePlate").value = v.plate || "";
-        document.getElementById("vehicleMileage").value = v.mileage || 0;
-        document.getElementById("vehicleFuel").value = v.fuel_type || "";
-        document.getElementById("vehicleNotes").value = v.notes || "";
-
-        document.getElementById("cancelVehicleEdit").hidden = false;
-
-        document.getElementById("vehicleForm").scrollIntoView({
-          behavior: "smooth"
-        });
-      });
-    });
-
-    // Eliminar vehículo
-    list.querySelectorAll("[data-delete]").forEach(button => {
-      button.addEventListener("click", async () => {
-        if (!confirm("¿Eliminar este vehículo?")) return;
-
-        const { data: authData, error: authError } =
-          await db.auth.getUser();
-
-        if (authError || !authData.user) {
-          alert("Debes iniciar sesión nuevamente.");
-          return;
-        }
-
-        const { error } = await db
-          .from("vehicles")
-          .delete()
-          .eq("id", button.dataset.delete)
-          .eq("user_id", authData.user.id);
-
-        if (error) {
-          alert("No se pudo eliminar: " + error.message);
-          return;
-        }
-
-        await loadVehicles();
-      });
-    });
+    list.querySelectorAll("[data-maintenance-form]").forEach(form =>
+      form.addEventListener("submit", saveMaintenance));
+    list.querySelectorAll("[data-delete-service]").forEach(button =>
+      button.addEventListener("click", deleteMaintenance));
   }
 
-  // Guardar vehículo
+  function $(id) { return document.getElementById(id); }
+
+  function vehicleCard(v, records, loadError) {
+    const mileage = Number(v.mileage || 0);
+    const latestByType = {};
+    records.forEach(r => {
+      if (!latestByType[r.service_type] ||
+          Number(r.mileage) > Number(latestByType[r.service_type].mileage)) latestByType[r.service_type]=r;
+    });
+    const alerts = Object.values(latestByType).filter(r =>
+      r.next_due_mileage !== null && r.next_due_mileage !== undefined &&
+      Number(r.next_due_mileage)-mileage <= 500
+    );
+    return `
+      <article class="info-tile vehicle-maintenance-card">
+        <strong>${esc(v.brand)} ${esc(v.model)}</strong>
+        <span>Tipo: ${esc(v.vehicle_type||"No indicado")} · Año: ${v.vehicle_year||"—"}</span>
+        <span>Patente: ${esc(v.plate||"No indicada")}</span>
+        <span>Kilometraje actual: <b>${fmt(mileage)} km</b></span>
+        <span>Combustible: ${esc(v.fuel_type||"No indicado")}</span>
+        <div class="vehicle-actions">
+          <button type="button" class="secondary-button" data-edit="${esc(v.id)}">EDITAR</button>
+          <button type="button" class="sos-button" data-delete="${esc(v.id)}">ELIMINAR</button>
+        </div>
+        <section class="maintenance-section">
+          <h3>PLAN DE MANTENIMIENTO</h3>
+          ${loadError ? '<p class="module-note">No se pudo cargar el historial: '+esc(loadError)+'. Revisa que hayas ejecutado la migración SQL de RUTA 360.</p>' : ''}
+          ${alerts.map(r => {
+            const left=Number(r.next_due_mileage)-mileage;
+            return '<div class="maintenance-alert"><strong>'+(left<0?'MANTENIMIENTO VENCIDO':'MANTENIMIENTO PRÓXIMO')+'</strong><span>'+esc(r.service_type)+': '+(left<0?'atrasado '+fmt(Math.abs(left))+' km':'faltan '+fmt(left)+' km')+'</span></div>';
+          }).join("")}
+          <form class="data-form" data-maintenance-form data-vehicle-id="${esc(v.id)}">
+            <h3>REGISTRAR SERVICIO</h3>
+            <label>Tipo de mantenimiento</label>
+            <select name="service_type" required>${serviceTypes.map(t=>'<option>'+esc(t)+'</option>').join("")}</select>
+            <label>Fecha del servicio</label><input name="service_date" type="date" value="${new Date().toISOString().slice(0,10)}" required>
+            <label>Kilometraje al realizarlo</label><input name="mileage" type="number" min="0" value="${mileage}" required>
+            <label>Intervalo para el próximo servicio (km)</label><input name="interval_km" type="number" min="1" placeholder="Ej: 5000">
+            <small>Configúralo según el manual del fabricante o las indicaciones de tu taller. No todos los vehículos usan el mismo intervalo.</small>
+            <label>Costo (CLP, opcional)</label><input name="cost" type="number" min="0" step="1" placeholder="Ej: 85000">
+            <label>Detalle / repuestos / observaciones</label><textarea name="notes" maxlength="1500" placeholder="Marca del aceite, filtro utilizado, trabajo realizado..."></textarea>
+            <button class="primary-button" type="submit">GUARDAR MANTENIMIENTO</button>
+            <p class="module-note" data-maintenance-feedback role="status"></p>
+          </form>
+          <h3>HISTORIAL DE SERVICIOS (${records.length})</h3>
+          ${records.length ? records.map(r => {
+            const due=r.next_due_mileage==null ? "No definido" : fmt(r.next_due_mileage)+" km";
+            const left=r.next_due_mileage==null ? null : Number(r.next_due_mileage)-mileage;
+            return `<div class="maintenance-record">
+              <strong>${esc(r.service_type)}</strong>
+              <span>${esc(r.service_date)} · ${fmt(r.mileage)} km</span>
+              <span>Próximo: ${due}${left===null?"":left<0?" · VENCIDO": " · Restan "+fmt(left)+" km"}</span>
+              <span>Costo: ${r.cost==null?"No indicado":"$"+fmt(r.cost)}</span>
+              ${r.notes?'<small>'+esc(r.notes)+'</small>':""}
+              <button type="button" class="sos-button" data-delete-service="${esc(r.id)}">ELIMINAR REGISTRO</button>
+            </div>`;
+          }).join("") : '<p class="module-note">Aún no hay mantenimientos registrados para este vehículo.</p>'}
+        </section>
+      </article>`;
+  }
+
   async function saveVehicle(event) {
     event.preventDefault();
-
-    const message = document.getElementById("vehicleMessage");
-    const id = document.getElementById("vehicleId").value;
-
-    message.textContent = "Verificando usuario...";
-
-    const { data: authData, error: authError } =
-      await db.auth.getUser();
-
-    if (authError || !authData.user) {
-      message.textContent =
-        "Error: debes iniciar sesión nuevamente.";
-      return;
-    }
-
-    const user = authData.user;
-
-    const vehicle = {
-      user_id: user.id,
-      vehicle_type: document.getElementById("vehicleType").value,
-      brand: document.getElementById("vehicleBrand").value.trim(),
-      model: document.getElementById("vehicleModel").value.trim(),
-      vehicle_year:
-        Number(document.getElementById("vehicleYear").value) || null,
-      plate: document.getElementById("vehiclePlate")
-        .value.trim().toUpperCase(),
-      mileage:
-        Number(document.getElementById("vehicleMileage").value) || 0,
-      fuel_type: document.getElementById("vehicleFuel").value,
-      notes: document.getElementById("vehicleNotes").value.trim(),
-      updated_at: new Date().toISOString()
-    };
-
-    message.textContent = "Guardando en la nube...";
-
-    let result;
-
-    if (id) {
-      result = await db
-        .from("vehicles")
-        .update(vehicle)
-        .eq("id", id)
-        .eq("user_id", user.id);
-    } else {
-      result = await db
-        .from("vehicles")
-        .insert(vehicle);
-    }
-
-    if (result.error) {
-      message.textContent = "Error: " + result.error.message;
-      return;
-    }
-
-    await loadVehicles();
+    const message=$("vehicleMessage"), id=$("vehicleId").value;
+    try {
+      const user=await getUser();
+      const mileage=Number($("vehicleMileage").value);
+      if (!Number.isFinite(mileage)||mileage<0) throw new Error("Ingresa un kilometraje válido.");
+      const vehicle={
+        user_id:user.id, vehicle_type:$("vehicleType").value,
+        brand:$("vehicleBrand").value.trim(), model:$("vehicleModel").value.trim(),
+        vehicle_year:Number($("vehicleYear").value)||null,
+        plate:$("vehiclePlate").value.trim().toUpperCase(), mileage,
+        fuel_type:$("vehicleFuel").value, notes:$("vehicleNotes").value.trim(),
+        updated_at:new Date().toISOString()
+      };
+      message.textContent="Guardando en la nube...";
+      let result=id ? await db.from("vehicles").update(vehicle).eq("id",id).eq("user_id",user.id)
+        : await db.from("vehicles").insert(vehicle);
+      if (result.error) throw result.error;
+      await loadVehicles();
+    } catch(error) { message.textContent="Error: "+error.message; }
   }
 
-  // Abrir módulo de vehículos
+  async function saveMaintenance(event) {
+    event.preventDefault();
+    const form=event.currentTarget, feedback=form.querySelector("[data-maintenance-feedback]");
+    const values=Object.fromEntries(new FormData(form).entries());
+    try {
+      feedback.textContent="Guardando servicio...";
+      const user=await getUser();
+      const serviceMileage=Number(values.mileage), interval=values.interval_km?Number(values.interval_km):null;
+      if (!Number.isFinite(serviceMileage)||serviceMileage<0) throw new Error("Kilometraje inválido.");
+      if (interval!==null&&(!Number.isFinite(interval)||interval<=0)) throw new Error("El intervalo debe ser mayor que cero.");
+      const {data:vehicle,error:vehicleError}=await db.from("vehicles").select("mileage")
+        .eq("id",form.dataset.vehicleId).eq("user_id",user.id).single();
+      if(vehicleError) throw vehicleError;
+      if(serviceMileage>Number(vehicle.mileage||0)) {
+        const {error:updateError}=await db.from("vehicles").update({mileage:serviceMileage,updated_at:new Date().toISOString()})
+          .eq("id",form.dataset.vehicleId).eq("user_id",user.id);
+        if(updateError) throw updateError;
+      }
+      const {error}=await db.from("maintenance_records").insert({
+        user_id:user.id,vehicle_id:form.dataset.vehicleId,service_type:values.service_type,
+        service_date:values.service_date,mileage:serviceMileage,interval_km:interval,
+        next_due_mileage:interval===null?null:serviceMileage+interval,
+        cost:values.cost===""?null:Number(values.cost),notes:values.notes.trim()
+      });
+      if(error) throw error;
+      await loadVehicles();
+    } catch(error) { feedback.textContent="No se pudo guardar: "+error.message; }
+  }
+
+  async function deleteMaintenance(event) {
+    const id=event.currentTarget.dataset.deleteService;
+    if(!confirm("¿Eliminar este registro del historial?")) return;
+    try {
+      const user=await getUser();
+      const {error}=await db.from("maintenance_records").delete().eq("id",id).eq("user_id",user.id);
+      if(error) throw error;
+      await loadVehicles();
+    } catch(error) { alert("No se pudo eliminar: "+error.message); }
+  }
+
   document.addEventListener("click", event => {
-    const card = event.target.closest(
-      ".menu-card[data-section='vehiculo']"
-    );
-
-    // El botón INICIAR VIAJE debe abrir Rutas y viajes.
-    // Este módulo solo se carga al seleccionar explícitamente MI VEHÍCULO.
-    if (card) {
-      setTimeout(loadVehicles, 0);
-    }
+    const card=event.target.closest(".menu-card[data-section='vehiculo']");
+    if(card) setTimeout(loadVehicles,0);
   });
-
 });
