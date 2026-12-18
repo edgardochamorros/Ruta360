@@ -119,3 +119,8 @@ button:disabled { opacity:.6; cursor:wait; }
 .radio-member-dot{width:7px;height:7px;background:#31edb0;box-shadow:0 0 8px rgba(49,237,176,.5)}
 .radio-console button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:420px){.radio-code-row{flex-direction:column}.radio-code-row input{width:100%}.radio-tech{font-size:8px}}
+
+
+/* PTT: mantener pulsado para transmitir */
+.radio-talk{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
+.radio-talk:focus-visible{outline:2px solid #fff;outline-offset:4px;}
