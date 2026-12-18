@@ -550,11 +550,11 @@ document.addEventListener("DOMContentLoaded", () => {
           if(medical.length)message+='\nInformación médica compartida con tu autorización:\n'+medical.join('\n');
         }
         if(sosShareTargets)sosShareTargets.replaceChildren();
-        const whatsappContacts=contacts.filter(c=>c.phone&&/^\\+?[0-9\\s().-]{8,30}$/.test(c.phone));
+        const whatsappContacts=contacts.filter(c=>c.phone&&/^\+?[0-9\s().-]{8,30}$/.test(c.phone));
         if(whatsappContacts.length){
           const heading=document.createElement('h3');heading.textContent='ENVIAR ALERTA POR WHATSAPP';sosShareTargets?.append(heading);
           whatsappContacts.forEach(contact=>{
-            const digits=contact.phone.replace(/\\D/g,'');
+            const digits=contact.phone.replace(/\D/g,'');
             const link=document.createElement('a');
             link.className='assist-link sos-whatsapp-link';
             link.href='https://wa.me/'+digits+'?text='+encodeURIComponent(message);
