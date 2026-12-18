@@ -39,7 +39,7 @@
           auth: json.keys?.auth, updated_at: new Date().toISOString()
         }, { onConflict: "endpoint" });
         if (error) throw error;
-        status.textContent = "✅ Este teléfono ya puede recibir alertas SOS de tus contactos RUTA 360.";
+        status.textContent = "✅ Este teléfono quedó registrado. Para recibir SOS, el correo de tu cuenta debe coincidir con el correo que tu contacto guardó en su lista de emergencia.";
         button.textContent = "🔔 NOTIFICACIONES ACTIVADAS";
       } catch (error) {
         status.textContent = "No se pudo activar: " + (error.message || "error desconocido");
