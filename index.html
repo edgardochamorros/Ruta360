@@ -4,141 +4,173 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#071426">
-  <meta name="description" content="RUTA 360 - Seguridad y asistencia para conductores en Chile">
-  <title>RUTA 360</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: #071426;
-      color: #f4faff;
-      font-family: Arial, sans-serif;
-      padding-bottom: 90px;
-    }
-    header {
-      padding: 25px 20px;
-      background: linear-gradient(135deg,#102c49,#071426);
-      border-bottom: 1px solid #164d70;
-    }
-    .brand { color: #52d8ff; font-size: 27px; font-weight: bold; }
-    .subtitle { color: #a9c7dc; font-size: 13px; margin-top: 6px; }
-    main { max-width: 850px; margin: auto; padding: 20px; }
-    .welcome {
-      padding: 24px;
-      border: 1px solid #17658a;
-      border-radius: 18px;
-      background: linear-gradient(135deg,#123653,#0a1c30);
-      margin-bottom: 22px;
-    }
-    h1 { font-size: 24px; margin: 0 0 10px; }
-    p { color: #b6ccdc; line-height: 1.5; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit,minmax(145px,1fr));
-      gap: 13px;
-    }
-    .card {
-      background: #10243a;
-      border: 1px solid #1c405c;
-      border-radius: 15px;
-      padding: 19px 14px;
-      min-height: 125px;
-    }
-    .icon { font-size: 27px; }
-    .card h3 { font-size: 15px; margin: 12px 0 5px; }
-    .card p { font-size: 12px; margin: 0; }
-    .section-title { margin: 27px 0 14px; }
-    .status {
-      margin-top: 22px;
-      background: #10243a;
-      border-radius: 14px;
-      padding: 17px;
-      border: 1px solid #1c405c;
-    }
-    nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      display: flex;
-      justify-content: space-around;
-      background: #091a2d;
-      border-top: 1px solid #1c405c;
-      padding: 13px 5px;
-    }
-    nav a { color: #64d9ff; text-decoration: none; font-size: 12px; }
-  </style>
+
+  <title>RUTA 360 | EN RUTA</title>
+
+  <meta name="description" content="RUTA 360: tu compañero inteligente de viaje, seguridad y asistencia en carretera.">
+
+  <meta name="theme-color" content="#050b16">
+
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="RUTA 360">
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icon-512.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+
+  <link rel="stylesheet" href="./style.css">
 </head>
+
 <body>
-  <header>
-    <div class="brand">◈ RUTA 360</div>
-    <div class="subtitle">SEGURIDAD · SALUD · ASISTENCIA EN RUTA</div>
-  </header>
 
-  <main>
-    <section class="welcome">
-      <h1>Bienvenido a RUTA 360</h1>
-      <p>Tu seguridad es nuestro destino. Una plataforma integral para conductores de Chile.</p>
-    </section>
+  <div class="app-container">
 
-    <h2 class="section-title">Panel principal</h2>
+    <header class="top-header">
+      <div class="brand">
+        <div class="brand-icon">E</div>
+        <div>
+          <h1>EN RUTA</h1>
+          <span>RUTA 360 SYSTEM</span>
+        </div>
+      </div>
 
-    <section class="grid">
-      <article class="card">
-        <div class="icon">👤</div>
-        <h3>Mi perfil</h3>
-        <p>Información del conductor</p>
-      </article>
-      <article class="card">
-        <div class="icon">🏥</div>
-        <h3>Ficha médica</h3>
-        <p>Antecedentes voluntarios</p>
-      </article>
-      <article class="card">
-        <div class="icon">🚘</div>
-        <h3>Mis vehículos</h3>
-        <p>Gestión vehicular</p>
-      </article>
-      <article class="card">
-        <div class="icon">📄</div>
-        <h3>Documentos</h3>
-        <p>Vigencias y vencimientos</p>
-      </article>
-      <article class="card">
-        <div class="icon">🛠️</div>
-        <h3>Mantenimiento</h3>
-        <p>Control de servicios</p>
-      </article>
-      <article class="card">
-        <div class="icon">🗺️</div>
-        <h3>Viajes y rutas</h3>
-        <p>Planificación de viajes</p>
-      </article>
-      <article class="card">
-        <div class="icon">🆘</div>
-        <h3>Emergencias</h3>
-        <p>Asistencia y seguridad</p>
-      </article>
-      <article class="card">
-        <div class="icon">🔔</div>
-        <h3>Notificaciones</h3>
-        <p>Alertas importantes</p>
-      </article>
-    </section>
+      <div class="connection-status">
+        <span class="status-light"></span>
+        SISTEMA ACTIVO
+      </div>
+    </header>
 
-    <section class="status">
-      <h3>🛡️ Tu seguridad primero</h3>
-      <p>RUTA 360 está preparada para integrar tus datos personales y servicios de forma segura.</p>
-    </section>
-  </main>
+    <main>
 
-  <nav>
-    <a href="#">⌂ Inicio</a>
-    <a href="#">👤 Perfil</a>
-    <a href="#">🗺️ Rutas</a>
-    <a href="#">🆘 SOS</a>
-  </nav>
+      <section class="hero">
+        <div class="hero-content">
+          <span class="welcome-label">BIENVENIDO A TU CAMINO</span>
+
+          <h2>
+            TU RUTA.<br>
+            TU SEGURIDAD.<br>
+            <span>TU UNIVERSO.</span>
+          </h2>
+
+          <p>
+            Tecnología inteligente para acompañarte
+            en cada kilómetro.
+          </p>
+
+          <div class="hero-buttons">
+            <button class="primary-button" id="startButton">
+              INICIAR VIAJE
+            </button>
+
+            <button class="sos-button" id="sosButton">
+              SOS
+            </button>
+          </div>
+        </div>
+
+        <div class="road-visual">
+          <div class="road-circle">
+            <div class="road-symbol">360°</div>
+            <span>CONTROL TOTAL</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="dashboard">
+
+        <div class="section-heading">
+          <h2>MI CENTRO DE CONTROL</h2>
+          <span>RUTA 360</span>
+        </div>
+
+        <div class="menu-grid">
+
+          <button class="menu-card" data-section="viajes">
+            <span class="menu-icon">🧭</span>
+            <strong>RUTAS Y VIAJES</strong>
+            <small>Planifica tu recorrido</small>
+          </button>
+
+          <button class="menu-card" data-section="vehiculo">
+            <span class="menu-icon">🚗</span>
+            <strong>MI VEHÍCULO</strong>
+            <small>Mantenimiento y datos</small>
+          </button>
+
+          <button class="menu-card" data-section="comunidad">
+            <span class="menu-icon">👥</span>
+            <strong>COMUNIDAD</strong>
+            <small>Grupos y compañeros</small>
+          </button>
+
+          <button class="menu-card" data-section="radio">
+            <span class="menu-icon">📡</span>
+            <strong>RADIO DE RUTA</strong>
+            <small>Comunicación grupal</small>
+          </button>
+
+          <button class="menu-card" data-section="emergencia">
+            <span class="menu-icon">🩺</span>
+            <strong>MI PERFIL SOS</strong>
+            <small>Información de emergencia</small>
+          </button>
+
+          <button class="menu-card" data-section="asistencia">
+            <span class="menu-icon">🛠️</span>
+            <strong>ASISTENCIA</strong>
+            <small>Ayuda en carretera</small>
+          </button>
+
+          <button class="menu-card" data-section="lugares">
+            <span class="menu-icon">📍</span>
+            <strong>LUGARES SEGUROS</strong>
+            <small>Paradas y servicios</small>
+          </button>
+
+          <button class="menu-card" data-section="reportes">
+            <span class="menu-icon">⚠️</span>
+            <strong>REPORTES</strong>
+            <small>Alertas en carretera</small>
+          </button>
+
+        </div>
+      </section>
+
+      <section class="emergency-panel">
+        <div>
+          <span class="emergency-label">ASISTENCIA PRIORITARIA</span>
+          <h2>¿NECESITAS AYUDA?</h2>
+          <p>Accede rápidamente a tus herramientas de emergencia.</p>
+        </div>
+
+        <button id="emergencyButton">
+          ACTIVAR SOS
+        </button>
+      </section>
+
+    </main>
+
+    <footer>
+      <p>RUTA 360 © 2026</p>
+      <span>TECNOLOGÍA PARA CADA KILÓMETRO</span>
+    </footer>
+
+  </div>
+
+  <script src="./app.js"></script>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js")
+          .catch(error => {
+            console.error("Error Service Worker:", error);
+          });
+      });
+    }
+  </script>
+
 </body>
 </html>
