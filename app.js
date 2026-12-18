@@ -13,7 +13,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const modules = {
     viajes: { icon: "🧭", title: "Rutas y viajes", html: `
-      <p>Selecciona uno de tus recorridos guardados para preparar e iniciar tu viaje.</p>
+      <p>Crea y guarda aquí tus recorridos. Después, desde <strong>INICIAR VIAJE</strong>, podrás elegir uno de tus viajes guardados y comenzar la navegación.</p>
       <div id="tripsModule">
         <form id="tripForm" class="trip-form" hidden>
           <h3>PLANIFICAR UN VIAJE</h3>
@@ -450,7 +450,7 @@ document.addEventListener("DOMContentLoaded", () => {
             .select("id, route_name, origin, destination, departure_date, notes")
             .eq("id", tripId).eq("user_id", userData.user.id).single();
           if (error) throw error;
-          openModule("viajes");
+          openModule("viajes", "start");
           requestAnimationFrame(() => {
             const form=$("tripForm"), savedScreen=$("savedTripsScreen");
             if(form) form.hidden=false;
@@ -1240,7 +1240,7 @@ document.addEventListener("DOMContentLoaded", () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function openModule(key) {
+  function openModule(key, tripView = "manage") {
     const module = modules[key];
     if (!module) return;
     $("homeView").hidden = true;
@@ -1248,7 +1248,13 @@ document.addEventListener("DOMContentLoaded", () => {
     $("moduleIcon").textContent = module.icon;
     $("moduleTitle").textContent = module.title;
     $("moduleContent").innerHTML = module.html;
-    if (key === "viajes") initializeTrips();
+    if (key === "viajes") {
+      const form = $("tripForm");
+      const savedScreen = $("savedTripsScreen");
+      if (form) form.hidden = tripView !== "manage";
+      if (savedScreen) savedScreen.hidden = tripView !== "select";
+      initializeTrips();
+    }
     if (key === "perfil") initializeProfile();
     if (key === "emergencia") initializeMedical();
     if (key === "radio") initializeRadio();
@@ -1329,7 +1335,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".menu-card").forEach(card => {
     card.addEventListener("click", () => openModule(card.dataset.section));
   });
-  $("startButton").addEventListener("click", () => openModule("viajes"));
+  $("startButton").addEventListener("click", () => openModule("viajes", "select"));
   $("sosButton").addEventListener("click", () => openModule("emergencia"));
   $("emergencyButton").addEventListener("click", () => openModule("emergencia"));
   $("backHomeButton").addEventListener("click", showHome);
