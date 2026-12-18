@@ -124,6 +124,12 @@ document.addEventListener("DOMContentLoaded", () => {
       <form id="profileForm" class="data-form"><h3>DATOS DEL CONDUCTOR</h3><label for="profileName">Nombre completo</label><input id="profileName" maxlength="120"><label for="profilePhone">Teléfono</label><input id="profilePhone" type="tel" maxlength="30"><label for="profileCity">Ciudad o región</label><input id="profileCity" maxlength="100"><label for="profileEmergencyName">Contacto de emergencia</label><input id="profileEmergencyName" maxlength="120"><label for="profileEmergencyPhone">Teléfono del contacto</label><input id="profileEmergencyPhone" type="tel" maxlength="30"><button class="primary-button" type="submit">GUARDAR MI PERFIL</button><p id="profileFeedback" class="module-note" role="status"></p></form>` },
     emergencia: { icon: "🩺", title: "Mi perfil SOS y salud", html: `
       <div class="warning-panel"><strong>Ficha médica privada</strong><span>Solo tú puedes consultar y modificar estos datos desde tu cuenta. No se comparten automáticamente con otros conductores.</span></div><p>Registra voluntariamente información que podría ayudar en una emergencia.</p>
+      <section class="sos-action-panel">
+        <strong>ASISTENCIA SOS</strong>
+        <p>Al activar el SOS, RUTA 360 solicitará tu GPS, guardará un registro privado y preparará un mensaje para que tú lo compartas. El teléfono te pedirá confirmar el envío.</p>
+        <button id="sendSosButton" class="sos-button" type="button">🆘 ACTIVAR SOS Y COMPARTIR UBICACIÓN</button>
+        <p id="sosStatus" class="module-note" role="status" aria-live="polite">SOS sin activar.</p>
+      </section>
       <form id="medicalForm" class="data-form"><h3>FICHA MÉDICA DE EMERGENCIA</h3><label for="bloodType">Grupo sanguíneo</label><select id="bloodType"><option value="">No informado</option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>No lo sé</option></select><label for="medicalSeverity">Prioridad médica</label><select id="medicalSeverity"><option value="none">Sin prioridad indicada</option><option value="low">Verde · Antecedente relevante</option><option value="medium">Amarillo · Requiere atención</option><option value="high">Rojo · Condición crítica</option></select><label for="medicalConditions">Enfermedades o condiciones</label><textarea id="medicalConditions" rows="3" maxlength="2000" placeholder="Ej. diabetes, epilepsia, hipertensión, problemas cardíacos..."></textarea><label for="medicalAllergies">Alergias</label><textarea id="medicalAllergies" rows="2" maxlength="1500"></textarea><label for="medicalMedications">Medicamentos importantes</label><textarea id="medicalMedications" rows="2" maxlength="1500"></textarea><label for="medicalNotes">Otra información importante</label><textarea id="medicalNotes" rows="3" maxlength="2000"></textarea><label class="check-row"><input id="medicalShare" type="checkbox"> Autorizo compartir estos datos en una futura función SOS.</label><button class="primary-button" type="submit">GUARDAR FICHA MÉDICA</button><p id="medicalFeedback" class="module-note" role="status"></p></form><p class="module-note">Esta ficha no realiza diagnósticos. El SOS todavía no envía alertas ni comparte ubicación.</p>` },
     asistencia: { icon: "🛠️", title: "Asistencia en ruta", html: `
       <p>Encuentra ayuda para tu vehículo y accede rápidamente a los teléfonos oficiales de emergencia en Chile.</p>
@@ -471,6 +477,42 @@ document.addEventListener("DOMContentLoaded", () => {
     const feedback=$('medicalFeedback');
     try { const d=await readDriverProfile(); $('bloodType').value=d.blood_type||''; $('medicalSeverity').value=d.medical_severity||'none'; $('medicalConditions').value=d.medical_conditions||''; $('medicalAllergies').value=d.allergies||''; $('medicalMedications').value=d.medications||''; $('medicalNotes').value=d.medical_notes||''; $('medicalShare').checked=!!d.allow_sos_sharing; } catch(e) { feedback.textContent='Error al cargar: '+e.message; }
     form.addEventListener('submit',async ev=>{ev.preventDefault();const b=form.querySelector('button[type=submit]');b.disabled=true;feedback.textContent='Guardando ficha...';try{await writeDriverProfile({blood_type:$('bloodType').value,medical_severity:$('medicalSeverity').value,medical_conditions:$('medicalConditions').value.trim(),allergies:$('medicalAllergies').value.trim(),medications:$('medicalMedications').value.trim(),medical_notes:$('medicalNotes').value.trim(),allow_sos_sharing:$('medicalShare').checked});feedback.textContent='Ficha médica guardada de forma privada.';}catch(e){feedback.textContent='No se pudo guardar: '+e.message;}finally{b.disabled=false;}});
+    const sosButton=$('sendSosButton'),sosStatus=$('sosStatus');
+    sosButton?.addEventListener('click',async()=>{
+      if(!navigator.geolocation){sosStatus.textContent='Este navegador no permite obtener GPS. Llama directamente a emergencias.';return;}
+      sosButton.disabled=true;sosStatus.textContent='Solicitando ubicación GPS...';
+      try{
+        const auth=await window.RUTA360.supabase.auth.getUser();
+        if(auth.error)throw auth.error;
+        if(!auth.data.user)throw new Error('Tu sesión no está activa.');
+        const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
+        const lat=position.coords.latitude,lon=position.coords.longitude,accuracy=position.coords.accuracy;
+        const mapsUrl='https://maps.google.com/?q='+lat+','+lon;
+        const {error:insertError}=await window.RUTA360.supabase.from('emergency_events').insert({user_id:auth.data.user.id,latitude:lat,longitude:lon,accuracy_m:Math.round(accuracy),event_type:'sos'});
+        if(insertError)throw insertError;
+        let profile={};
+        try{profile=await readDriverProfile();}catch(_){}
+        let message='🆘 ALERTA SOS · RUTA 360\nNecesito ayuda. Mi ubicación GPS: '+mapsUrl+'\nPrecisión aproximada: '+Math.round(accuracy)+' m.';
+        if(profile.emergency_contact_name)message+='\nContacto de emergencia: '+profile.emergency_contact_name;
+        if(profile.allow_sos_sharing){
+          const medical=[];
+          if(profile.blood_type)medical.push('Grupo sanguíneo: '+profile.blood_type);
+          if(profile.medical_conditions)medical.push('Condiciones: '+profile.medical_conditions);
+          if(profile.allergies)medical.push('Alergias: '+profile.allergies);
+          if(profile.medications)medical.push('Medicamentos: '+profile.medications);
+          if(medical.length)message+='\nInformación médica compartida con tu autorización:\n'+medical.join('\n');
+        }
+        sosStatus.textContent='Ubicación registrada. Elige un contacto y confirma el envío en la aplicación que se abrirá. RUTA 360 no envía el mensaje automáticamente.';
+        if(navigator.share){await navigator.share({title:'Alerta SOS RUTA 360',text:message});}
+        else if(profile.emergency_contact_phone){window.location.href='sms:'+profile.emergency_contact_phone.replace(/[^+0-9]/g,'')+'?body='+encodeURIComponent(message);}
+        else{await navigator.clipboard?.writeText(message);sosStatus.textContent='Alerta registrada. No hay contacto configurado; el mensaje se copió si el navegador lo permitió. Llama a emergencias si hay peligro inmediato.';}
+      }catch(error){
+        if(error?.name==='AbortError'){sosStatus.textContent='El registro SOS quedó guardado, pero cancelaste el envío compartido.';}
+        else if(error?.code===1)sosStatus.textContent='Permiso GPS denegado. No se compartió ubicación. Puedes llamar a emergencias desde Asistencia.';
+        else if(error?.code===2||error?.code===3)sosStatus.textContent='No se pudo obtener GPS. Inténtalo en un lugar despejado o llama a emergencias.';
+        else sosStatus.textContent='No se pudo completar el SOS: '+(error.message||'error desconocido')+'.';
+      }finally{sosButton.disabled=false;}
+    });
   }
 
   // RADIO DE RUTA: señalización Supabase Realtime + audio WebRTC entre pares.
