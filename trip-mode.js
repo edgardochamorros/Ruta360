@@ -9,6 +9,9 @@
   let lastAlertAt = 0, lastPosition = null, lastRestReminder = 0, tripStartedAt = 0;
   let active = false, leafletLoading = null, rotateLoading = null;
   let lastHeading = null, lastFollowAt = 0;
+  /* RUTA360_PROXIMITY_ALERTS_V1 */
+  let routeCumulative = [], roadHazards = [], lastHazardFetch = 0;
+  const hazardAlerts = new Set();
 
   const style = document.createElement("style");
   style.textContent = `
@@ -75,7 +78,8 @@
       const url="https://router.project-osrm.org/route/v1/driving/"+a[1]+","+a[0]+";"+b[1]+","+b[0]+"?overview=full&geometries=geojson&steps=true&alternatives=true";
       const response=await fetch(url);if(!response.ok)throw new Error("No se pudo calcular la ruta.");
       const data=await response.json();if(data.code!=="Ok"||!data.routes?.length)throw new Error("No hay una ruta disponible entre esos puntos.");
-      const route=data.routes[0];routeCoords=route.geometry.coordinates.map(c=>[c[1],c[0]]);
+      const route=data.routes[0];routeCoords=route.geometry.coordinates.map(c=>[c[1],c[0]]);buildRouteCumulative();
+      roadHazards=[];lastHazardFetch=0;hazardAlerts.clear();
       routeSteps=route.legs.flatMap(leg=>leg.steps||[]).filter(s=>s.maneuver);
       nextStep=0;
       await loadLeaflet();
@@ -109,6 +113,86 @@
     const delta=((to-from+540)%360)-180;
     return (from+delta*.28+360)%360;
   }
+
+  function buildRouteCumulative() {
+    routeCumulative = [0];
+    for (let i = 1; i < routeCoords.length; i++) {
+      routeCumulative[i] = routeCumulative[i - 1] + distance(routeCoords[i - 1], routeCoords[i]);
+    }
+  }
+  function nearestRouteIndex(point) {
+    let bestIndex = 0, best = Infinity;
+    for (let i = 0; i < routeCoords.length; i++) {
+      const d = distance(point, routeCoords[i]);
+      if (d < best) { best = d; bestIndex = i; }
+    }
+    return { index: bestIndex, distance: best };
+  }
+  function hazardKind(tags) {
+    if (tags.amenity === "school") return { key: "school", label: "Colegio", first: 300, second: 80, phrase: "Atención, colegio próximo. Reduce la velocidad y extrema la precaución." };
+    if (tags.traffic_sign === "stop" || tags.highway === "stop") return { key: "stop", label: "PARE", first: 100, second: 35, phrase: "Atención, señal PARE. Detente completamente." };
+    if (tags.traffic_sign === "give_way" || tags.highway === "give_way") return { key: "give_way", label: "CEDA EL PASO", first: 100, second: 35, phrase: "Atención, CEDA EL PASO. Reduce la velocidad y cede la preferencia." };
+    if (tags.traffic_calming && /hump|bump|table|yes/.test(tags.traffic_calming)) return { key: "hump", label: "LOMO DE TORO", first: 100, second: 30, phrase: "Atención, lomo de toro próximo. Reduce la velocidad." };
+    if (tags.crossing || tags.highway === "crossing") return { key: "crossing", label: "PASO PEATONAL", first: 150, second: 40, phrase: "Atención, paso peatonal próximo. Vigila la presencia de peatones." };
+    return null;
+  }
+  async function refreshRoadHazards(pos) {
+    if (!routeCoords.length || Date.now() - lastHazardFetch < 25000) return;
+    lastHazardFetch = Date.now();
+    const lat = pos[0], lon = pos[1];
+    const query = '[out:json][timeout:18];(' +
+      'node(around:1400,'+lat+','+lon+')["amenity"="school"];way(around:1400,'+lat+','+lon+')["amenity"="school"];' +
+      'node(around:1400,'+lat+','+lon+')["traffic_sign"~"stop|give_way"];way(around:1400,'+lat+','+lon+')["traffic_sign"~"stop|give_way"];' +
+      'node(around:1400,'+lat+','+lon+')["highway"~"stop|give_way|crossing"];way(around:1400,'+lat+','+lon+')["highway"="crossing"];' +
+      'node(around:1400,'+lat+','+lon+')["crossing"];way(around:1400,'+lat+','+lon+')["crossing"];' +
+      'node(around:1400,'+lat+','+lon+')["traffic_calming"~"hump|bump|table|yes"];way(around:1400,'+lat+','+lon+')["traffic_calming"~"hump|bump|table|yes"];' +
+      ');out center tags;';
+    try {
+      const response = await fetch("https://overpass-api.de/api/interpreter", {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+        body: "data=" + encodeURIComponent(query)
+      });
+      if (!response.ok) throw new Error("Fuente cartográfica no disponible");
+      const data = await response.json();
+      roadHazards = (data.elements || []).map(el => {
+        const tags = el.tags || {}, kind = hazardKind(tags);
+        const p = el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : null;
+        if (!kind || !p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) return null;
+        const near = nearestRouteIndex(p);
+        if (near.distance > 35) return null;
+        return { id: String(el.type)+":"+el.id, point: p, routeIndex: near.index, kind };
+      }).filter(Boolean);
+      evaluateRoadHazards(pos);
+    } catch (error) {
+      const status = $("trip360Status");
+      if (status) status.textContent = "Alertas viales: no se pudieron consultar los datos cartográficos en este momento.";
+    }
+  }
+  function evaluateRoadHazards(pos) {
+    if (!routeCoords.length || !routeCumulative.length) return;
+    const current = nearestRouteIndex(pos);
+    if (current.distance > 100) return;
+    const currentMeters = routeCumulative[current.index] || 0;
+    const upcoming = roadHazards.map(h => ({
+      ...h, remaining: (routeCumulative[h.routeIndex] || 0) - currentMeters
+    })).filter(h => h.remaining >= -15 && h.remaining <= 450).sort((a,b) => a.remaining-b.remaining);
+    const box = $("trip360Alert");
+    if (box) {
+      const next = upcoming.find(h => h.remaining >= 0);
+      box.textContent = next ? next.kind.label + " · " + formatDistance(next.remaining) : "Sin alertas cartográficas próximas registradas";
+    }
+    for (const h of upcoming) {
+      const firstKey = h.id + ":first", secondKey = h.id + ":second";
+      if (h.remaining <= h.kind.first && !hazardAlerts.has(firstKey)) {
+        hazardAlerts.add(firstKey);
+        say(h.kind.phrase);
+      } else if (h.remaining <= h.kind.second && !hazardAlerts.has(secondKey)) {
+        hazardAlerts.add(secondKey);
+        say(h.kind.label + " a pocos metros. " + h.kind.phrase);
+      }
+    }
+  }
+
   function updatePosition(position) {
     const pos=[position.coords.latitude,position.coords.longitude];
     const previous=lastPosition;
@@ -133,6 +217,8 @@
     }
     $("trip360Speed").textContent=speed==null?"—":Math.round(speed*3.6)+" km/h";
     if(routeCoords.length){
+      refreshRoadHazards(pos);
+      evaluateRoadHazards(pos);
       const offRoute=nearestRouteDistance(pos);
       if(offRoute>250&&Date.now()-lastAlertAt>45000){lastAlertAt=Date.now();say("Atención. Parece que te has alejado de la ruta. Detente en un lugar seguro para revisar el recorrido.");}
       if(routeSteps.length&&nextStep<routeSteps.length){
@@ -180,7 +266,7 @@
     $("tripDestination").value=trip.destination||"";
     $("tripDate").value=trip.departure_date||"";
     $("tripNotes").value=trip.notes||"";
-    routeCoords=[];routeSteps=[];nextStep=0;
+    routeCoords=[];routeSteps=[];routeCumulative=[];roadHazards=[];hazardAlerts.clear();nextStep=0;
     if(routeLayer){routeLayer.remove();routeLayer=null;}
     $("trip360Distance").textContent="—";
     $("trip360Duration").textContent="—";
@@ -208,6 +294,7 @@
       <div class="trip360-grid"><div class="trip360-stat"><small>DISTANCIA DE RUTA</small><strong id="trip360Distance">—</strong></div><div class="trip360-stat"><small>TIEMPO ESTIMADO</small><strong id="trip360Duration">—</strong></div><div class="trip360-stat"><small>VELOCIDAD GPS</small><strong id="trip360Speed">—</strong></div><div class="trip360-stat"><small>ESTADO</small><strong id="trip360State">LISTO</strong></div></div>
       <div id="trip360Map" class="trip360-map" role="region" aria-label="Mapa de navegación del viaje"></div>
       <div id="trip360Guidance" class="trip360-guidance" aria-live="polite">Completa origen y destino y calcula tu recorrido.</div>
+      <div class="trip360-guidance" style="border-left-color:#eab308" aria-live="polite"><strong>ALERTA VIAL PRÓXIMA</strong><div id="trip360Alert">Las señales y reductores aparecerán cuando haya datos cartográficos disponibles.</div></div>
       <div class="trip360-actions"><button id="trip360Stop" class="sos-button" type="button" disabled>DETENER VIAJE</button><button id="trip360Recenter" class="secondary-button" type="button">CENTRAR GPS</button></div>
       <div class="trip360-actions"><button id="trip360Fullscreen" class="secondary-button" type="button">⛶ PANTALLA COMPLETA</button></div>
       <p id="trip360Status" class="trip360-note" role="status" aria-live="polite">Esperando que calcules una ruta.</p>
