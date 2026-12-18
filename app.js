@@ -550,7 +550,11 @@ document.addEventListener("DOMContentLoaded", () => {
           if(medical.length)message+='\nInformación médica compartida con tu autorización:\n'+medical.join('\n');
         }
         if(sosShareTargets)sosShareTargets.replaceChildren();
-        const whatsappContacts=contacts.filter(c=>c.phone&&/^\+?[0-9\s().-]{8,30}$/.test(c.phone));
+        const whatsappContacts=contacts.filter(c=>{
+          if(!c.phone||!/^\+?[0-9\s().-]{8,30}$/.test(c.phone))return false;
+          const phoneDigits=c.phone.replace(/\D/g,'');
+          return phoneDigits.length>=10&&phoneDigits.length<=15;
+        });
         if(whatsappContacts.length){
           const heading=document.createElement('h3');heading.textContent='ENVIAR ALERTA POR WHATSAPP';sosShareTargets?.append(heading);
           whatsappContacts.forEach(contact=>{
