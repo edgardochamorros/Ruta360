@@ -629,12 +629,13 @@ document.addEventListener("DOMContentLoaded", () => {
             link.textContent='WhatsApp · '+contact.name;
             sosShareTargets?.append(link);
           });
-          const smsHeading=document.createElement('h3');smsHeading.textContent='✉️ ENVIAR SMS GRATIS DESDE TU PLAN';sosShareTargets?.append(smsHeading);
+          const smsHeading=document.createElement('h3');smsHeading.textContent='✉️ ENVIAR MENSAJE DE TEXTO (SMS)';sosShareTargets?.append(smsHeading);
           smsContacts.forEach(contact=>{
             const number=contact.phone.replace(/[^+0-9]/g,'');
             const link=document.createElement('a');
             link.className='assist-link sos-sms-link';
-            link.href='sms:'+number+'?body='+encodeURIComponent(message);
+            const smsSeparator=/iPhone|iPad|iPod/i.test(navigator.userAgent)?'&':'?';
+            link.href='sms:'+number+smsSeparator+'body='+encodeURIComponent(message);
             link.textContent='SMS · '+contact.name;
             sosShareTargets?.append(link);
           });
