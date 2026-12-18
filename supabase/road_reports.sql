@@ -13,8 +13,9 @@ create table if not exists public.road_reports (
   longitude double precision,
   created_at timestamptz not null default now(),
   constraint road_reports_latitude_range check (latitude is null or latitude between -56 and -17),
-  constraint road_reports_longitude_range check (longitude is null or longitude between -76 and -66),
-  constraint road_reports_coordinates_pair check ((latitude is null) = (longitude is null))
+  constraint road_reports_longitude_range check (longitude is null or longitude between -110 and -66),
+  constraint road_reports_coordinates_pair check ((latitude is null) = (longitude is null)),
+  constraint road_reports_official_no_gps check (category <> 'official' or (latitude is null and longitude is null))
 );
 
 create index if not exists road_reports_created_at_idx on public.road_reports (created_at desc);
