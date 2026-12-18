@@ -48,6 +48,16 @@ document.addEventListener("DOMContentLoaded", () => {
       <form id="vehicleForm" class="info-tile">
         <input type="hidden" id="vehicleId">
 
+        <label>Tipo de vehículo</label>
+        <select id="vehicleType" required>
+          <option value="">Seleccionar tipo</option>
+          <option value="Motocicleta">Motocicleta</option>
+          <option value="Automóvil">Automóvil</option>
+          <option value="Camioneta">Camioneta</option>
+          <option value="Camión">Camión</option>
+          <option value="Otro">Otro</option>
+        </select>
+
         <label>Marca</label>
         <input id="vehicleBrand" required placeholder="Ej: BMW">
 
@@ -103,6 +113,7 @@ document.addEventListener("DOMContentLoaded", () => {
       list.innerHTML = vehicles.map(v => `
         <article class="info-tile">
           <strong>${escapeHTML(v.brand)} ${escapeHTML(v.model)}</strong>
+          <span>Tipo: ${escapeHTML(v.vehicle_type || "No indicado")}</span>
           <span>Año: ${v.vehicle_year || "No indicado"}</span>
           <span>Patente: ${escapeHTML(v.plate || "No indicada")}</span>
           <span>Kilometraje:
@@ -140,6 +151,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!v) return;
 
         document.getElementById("vehicleId").value = v.id;
+        document.getElementById("vehicleType").value = v.vehicle_type || "";
         document.getElementById("vehicleBrand").value = v.brand || "";
         document.getElementById("vehicleModel").value = v.model || "";
         document.getElementById("vehicleYear").value = v.vehicle_year || "";
@@ -207,6 +219,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const vehicle = {
       user_id: user.id,
+      vehicle_type: document.getElementById("vehicleType").value,
       brand: document.getElementById("vehicleBrand").value.trim(),
       model: document.getElementById("vehicleModel").value.trim(),
       vehicle_year:
