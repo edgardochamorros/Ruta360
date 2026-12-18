@@ -212,3 +212,25 @@ button:disabled { opacity:.6; cursor:wait; }
 .trip-ready-checklist small{color:#8faebe;font-size:10px;line-height:1.4}
 .trip-ready-reset{margin-top:12px;padding:8px 10px;border:1px solid rgba(107,190,208,.25);border-radius:9px;background:transparent;color:#9edbe5;font-size:10px;font-weight:750;letter-spacing:.5px}
 .trip-ready-disclaimer{margin:12px 0 0;color:#e2b978;font-size:10px;line-height:1.5}
+
+
+/* RUTA 360 · Último punto conocido y proyección offline */
+.offline-nav-panel{margin:18px 0;padding:17px;border:1px solid rgba(57,229,237,.32);border-radius:18px;background:linear-gradient(145deg,rgba(10,34,53,.96),rgba(4,14,28,.98));}
+.offline-nav-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.offline-nav-heading>div{display:grid;gap:5px}
+.offline-nav-kicker{color:#69e7ed;font-size:9px;font-weight:800;letter-spacing:1.4px}
+.offline-nav-heading strong{color:#f1fcff;font-size:15px;letter-spacing:.7px}
+.offline-nav-signal{padding:6px 8px;border:1px solid rgba(91,222,196,.35);border-radius:20px;color:#7ee7ca;font-size:9px;font-weight:800;white-space:nowrap}
+.offline-nav-intro{color:#b8d0df;font-size:12px;line-height:1.55}
+.offline-nav-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.offline-nav-actions button{margin:0;padding:12px 8px;font-size:10px}
+.offline-nav-actions button:disabled{opacity:.45}
+.offline-nav-fields{display:grid;gap:10px;margin:14px 0}
+.offline-nav-fields label{display:grid;gap:6px;color:#a9c7d8;font-size:11px;font-weight:700}
+.offline-nav-fields input{width:100%;box-sizing:border-box;padding:12px;border:1px solid rgba(94,178,204,.28);border-radius:9px;background:#061426;color:#f1fbff;font:inherit}
+.offline-estimate-result{display:grid;gap:7px;margin-top:12px;padding:13px;border:1px solid rgba(57,229,237,.22);border-radius:12px;background:rgba(2,13,25,.72);color:#b8d5e3;font-size:11px;overflow-wrap:anywhere}
+.offline-estimate-result strong{color:#71eee3;font-size:11px;letter-spacing:.6px}
+.offline-estimate-result span{color:#e7f8ff}
+.offline-estimate-result small{color:#e7bb75;line-height:1.5}
+.offline-nav-warning{margin:13px 0 0;color:#e6bd7a;font-size:10px;line-height:1.55}
+@media(min-width:600px){.offline-nav-fields{grid-template-columns:1fr 1fr}.offline-nav-fields label:last-child{grid-column:1/-1}}
