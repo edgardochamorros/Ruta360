@@ -1,2 +1,5 @@
 [functions.send-sos]
 verify_jwt = true
+
+[functions.maintenance-reminders]
+verify_jwt = false
