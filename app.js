@@ -99,8 +99,23 @@ document.addEventListener("DOMContentLoaded", () => {
       </section>
       <p class="module-note">La ubicación se solicita solo cuando tocas “Usar mi ubicación”. RUTA 360 abre los resultados en Google Maps; no verifica disponibilidad ni calidad de los proveedores.</p>` },
     lugares: { icon: "📍", title: "Lugares seguros", html: `
-      <p>Sección destinada a encontrar paradas y servicios durante el trayecto.</p>
-      <div class="info-tile"><strong>Paradas y servicios</strong><span>La búsqueda de estaciones, talleres, centros de salud y zonas de descanso se integrará aquí.</span></div>` },
+      <p>Encuentra servicios reales registrados en OpenStreetMap cerca de tu posición. La información depende de los datos disponibles y puede estar incompleta.</p>
+      <section class="places-console">
+        <div class="places-location-bar"><button id="placesLocate" class="primary-button" type="button">📍 BUSCAR CERCA DE MÍ</button><span id="placesStatus" class="module-note" role="status" aria-live="polite">Activa tu ubicación para descubrir lugares próximos.</span></div>
+        <div class="places-search-row"><input id="placesManual" type="search" maxlength="120" placeholder="Buscar una ciudad o sector en Google Maps"><button id="placesManualSearch" class="secondary-button" type="button">BUSCAR</button></div>
+        <div class="places-categories" role="group" aria-label="Categorías de lugares">
+          <button class="place-filter is-active" data-place-category="all" type="button">Todos</button>
+          <button class="place-filter" data-place-category="fuel" type="button">⛽ Combustible</button>
+          <button class="place-filter" data-place-category="workshop" type="button">🔧 Talleres</button>
+          <button class="place-filter" data-place-category="health" type="button">🏥 Salud</button>
+          <button class="place-filter" data-place-category="pharmacy" type="button">💊 Farmacias</button>
+          <button class="place-filter" data-place-category="rest" type="button">🅿️ Descanso</button>
+          <button class="place-filter" data-place-category="emergency" type="button">🚨 Emergencia</button>
+        </div>
+        <div class="places-results-head"><strong id="placesCount">0 LUGARES</strong><span>ORDENADOS POR DISTANCIA</span></div>
+        <div id="placesResults" class="places-results"><div class="places-empty">Pulsa “Buscar cerca de mí” para cargar lugares cercanos.</div></div>
+        <p class="module-note">Los resultados son referenciales. Confirma horarios, disponibilidad y condiciones del servicio antes de desplazarte. En una emergencia, llama a los números oficiales; no dependas de este buscador.</p>
+      </section>` },
     reportes: { icon: "⚠️", title: "Reportes", html: `
       <p>Consulta y comparte alertas relevantes para otros conductores.</p>
       <div class="info-tile"><strong>Alertas en carretera</strong><span>La publicación, consulta y eliminación de reportes todavía requiere conectar este módulo con la base de datos.</span></div>` }
@@ -560,6 +575,90 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  const PLACE_CATEGORIES = {
+    fuel: { label: "Combustible", icon: "⛽", tags: ['node(around:RADIUS,LAT,LON)["amenity"="fuel"];','way(around:RADIUS,LAT,LON)["amenity"="fuel"];','relation(around:RADIUS,LAT,LON)["amenity"="fuel"];'] },
+    workshop: { label: "Taller", icon: "🔧", tags: ['nwr(around:RADIUS,LAT,LON)["shop"="car_repair"];','nwr(around:RADIUS,LAT,LON)["craft"="car_repair"];','nwr(around:RADIUS,LAT,LON)["amenity"="car_repair"];'] },
+    health: { label: "Centro de salud", icon: "🏥", tags: ['nwr(around:RADIUS,LAT,LON)["amenity"~"^(hospital|clinic|doctors)$"];','nwr(around:RADIUS,LAT,LON)["healthcare"~"^(hospital|clinic|doctor|centre)$"];'] },
+    pharmacy: { label: "Farmacia", icon: "💊", tags: ['nwr(around:RADIUS,LAT,LON)["amenity"="pharmacy"];'] },
+    rest: { label: "Descanso / estacionamiento", icon: "🅿️", tags: ['nwr(around:RADIUS,LAT,LON)["highway"="rest_area"];','nwr(around:RADIUS,LAT,LON)["amenity"~"^(parking|toilets|shelter)$"];','nwr(around:RADIUS,LAT,LON)["tourism"="picnic_site"];'] },
+    emergency: { label: "Emergencia", icon: "🚨", tags: ['nwr(around:RADIUS,LAT,LON)["amenity"~"^(police|fire_station)$"];'] }
+  };
+  let placesItems = [];
+  let placesActiveCategory = "all";
+  function placesDistance(a,b,c,d) {
+    const rad = n => n * Math.PI / 180;
+    const x = Math.sin(rad(c-a)/2)**2 + Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(rad(d-b)/2)**2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+  }
+  function placesEscape(value) { return escapeTripText(value || "Servicio sin nombre"); }
+  function placesRender() {
+    const box=$("placesResults"), count=$("placesCount"); if(!box||!count) return;
+    const filtered=placesItems.filter(item=>placesActiveCategory==="all"||item.category===placesActiveCategory);
+    count.textContent=filtered.length+" LUGARES";
+    if(!filtered.length) { box.innerHTML='<div class="places-empty">No encontramos lugares en esta categoría dentro del radio consultado. Prueba otra categoría o amplía la búsqueda en Google Maps.</div>'; return; }
+    box.innerHTML=filtered.map(item=>{
+      const km=item.distance<1?Math.round(item.distance*1000)+" m":item.distance.toFixed(1)+" km";
+      const address=[item.tags["addr:street"],item.tags["addr:housenumber"],item.tags["addr:city"]].filter(Boolean).join(" ");
+      const map="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(item.name+" "+(address||"") )+"&query_place_id=";
+      const osm="https://www.openstreetmap.org/"+item.type+"/"+item.id;
+      return '<article class="place-result"><div class="place-result-icon">'+item.icon+'</div><div class="place-result-main"><strong>'+placesEscape(item.name)+'</strong><span>'+placesEscape(item.label)+(address?' · '+placesEscape(address):'')+'</span><small>'+km+(item.tags.opening_hours?' · '+placesEscape(item.tags.opening_hours):'')+'</small><div class="place-result-actions"><a href="'+map+'" target="_blank" rel="noopener noreferrer">CÓMO LLEGAR ↗</a><a href="'+osm+'" target="_blank" rel="noopener noreferrer">DATOS OSM ↗</a></div></div></article>';
+    }).join("");
+  }
+  async function placesSearch(lat,lon) {
+    const status=$("placesStatus"), box=$("placesResults"), button=$("placesLocate");
+    if(status) status.textContent="Buscando servicios en un radio de 15 km...";
+    if(box) box.innerHTML='<div class="places-empty">Consultando el mapa colaborativo...</div>';
+    if(button) button.disabled=true;
+    try {
+      const statements=Object.entries(PLACE_CATEGORIES).flatMap(([key,category])=>category.tags.map(tag=>tag.replaceAll("RADIUS","15000").replaceAll("LAT",String(lat)).replaceAll("LON",String(lon))));
+      const query='[out:json][timeout:25];('+statements.join("")+');out center tags;';
+      let response;
+      for(const endpoint of ["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"]) {
+        try { response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:"data="+encodeURIComponent(query)}); if(response.ok) break; } catch(e) {}
+      }
+      if(!response?.ok) throw new Error("El mapa colaborativo no respondió. Inténtalo más tarde o usa la búsqueda manual.");
+      const payload=await response.json();
+      const categories=Object.keys(PLACE_CATEGORIES);
+      placesItems=(payload.elements||[]).map(el=>{
+        const tags=el.tags||{};
+        let category=tags.amenity==="fuel"?"fuel":tags.shop==="car_repair"||tags.craft==="car_repair"||tags.amenity==="car_repair"?"workshop":tags.amenity==="pharmacy"?"pharmacy":["hospital","clinic","doctors"].includes(tags.amenity)||["hospital","clinic","doctor","centre"].includes(tags.healthcare)?"health":["rest_area"].includes(tags.highway)||["parking","toilets","shelter"].includes(tags.amenity)||tags.tourism==="picnic_site"?"rest":["police","fire_station"].includes(tags.amenity)?"emergency":null;
+        if(!category) return null;
+        const p=el.lat!=null?{lat:el.lat,lon:el.lon}:el.center;
+        if(!p) return null;
+        const meta=PLACE_CATEGORIES[category];
+        return {id:el.id,type:el.type,name:tags.name||tags.brand||tags.operator||meta.label,label:meta.label,icon:meta.icon,category,tags,distance:placesDistance(lat,lon,p.lat,p.lon)};
+      }).filter(Boolean);
+      const seen=new Set(); placesItems=placesItems.filter(item=>{const key=item.type+item.id;if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>a.distance-b.distance);
+      placesRender();
+      if(status) status.textContent=placesItems.length+" lugares encontrados en un radio aproximado de 15 km. Datos de OpenStreetMap.";
+    } catch(error) {
+      if(status) status.textContent=error.message||"No fue posible consultar los lugares.";
+      if(box) box.innerHTML='<div class="places-empty">No se pudo completar la búsqueda. Comprueba tu conexión o utiliza la búsqueda manual.</div>';
+    } finally { if(button) button.disabled=false; }
+  }
+  function initializePlaces() {
+    const locate=$("placesLocate"); if(!locate||locate.dataset.ready) return; locate.dataset.ready="1";
+    locate.addEventListener("click",()=>{
+      if(!navigator.geolocation){$("placesStatus").textContent="Tu navegador no permite acceder al GPS. Usa la búsqueda manual.";return;}
+      locate.disabled=true;$("placesStatus").textContent="Solicitando permiso de ubicación...";
+      navigator.geolocation.getCurrentPosition(pos=>placesSearch(pos.coords.latitude,pos.coords.longitude),err=>{
+        locate.disabled=false;$("placesStatus").textContent=err.code===1?"Permiso de ubicación denegado. Puedes buscar una ciudad manualmente.":"No se pudo obtener tu ubicación. Activa el GPS e inténtalo nuevamente.";
+      },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+    });
+    $("placesManualSearch").addEventListener("click",()=>{
+      const q=$("placesManual").value.trim();
+      if(!q){$("placesManual").focus();return;}
+      window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent("estaciones combustible talleres hospitales farmacias zonas descanso "+q),"_blank","noopener");
+      $("placesStatus").textContent="Abriendo servicios para: "+q;
+    });
+    $("placesManual").addEventListener("keydown",e=>{if(e.key==="Enter"){$("placesManualSearch").click();}});
+    document.querySelectorAll("[data-place-category]").forEach(button=>button.addEventListener("click",()=>{
+      placesActiveCategory=button.dataset.placeCategory;
+      document.querySelectorAll("[data-place-category]").forEach(b=>b.classList.toggle("is-active",b===button));
+      placesRender();
+    }));
+  }
+
   function showMessage(message, type = "") {
     authMessage.textContent = message;
     authMessage.className = `feedback ${type}`;
@@ -616,6 +715,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (key === "emergencia") initializeMedical();
     if (key === "radio") initializeRadio();
     if (key === "asistencia") initializeAssistance();
+    if (key === "lugares") initializePlaces();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
