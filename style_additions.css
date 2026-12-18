@@ -263,3 +263,20 @@ button:disabled { opacity:.6; cursor:wait; }
 .sos-share-targets h3{margin:8px 0;color:var(--turquoise);font-size:12px;letter-spacing:1px}
 .sos-share-targets .assist-link{width:100%;min-height:48px}
 .sos-share-targets .module-note{line-height:1.6}
+
+
+/* ===== RUTA 360 · MANTENIMIENTO PREVENTIVO ===== */
+.vehicle-maintenance-card{margin:16px 0}
+.maintenance-section{display:grid;gap:12px;margin-top:18px;padding-top:16px;border-top:1px solid rgba(57,229,237,.22)}
+.maintenance-section>h3{margin:8px 0 0;color:var(--turquoise);font-size:12px;letter-spacing:1.2px}
+.maintenance-section .data-form{margin:0;padding:16px;background:rgba(3,14,27,.72)}
+.maintenance-section .data-form small{display:block;color:#8daabd;font-size:10px;line-height:1.5;margin-top:6px}
+.maintenance-section .data-form input,.maintenance-section .data-form select,.maintenance-section .data-form textarea{box-sizing:border-box;width:100%;max-width:100%}
+.maintenance-record{display:grid;gap:6px;padding:13px;border:1px solid rgba(57,229,237,.18);border-radius:12px;background:rgba(4,17,31,.75)}
+.maintenance-record strong{color:#e8fbff;font-size:13px}
+.maintenance-record span,.maintenance-record small{color:#9bb5c7;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.maintenance-record button{justify-self:start;margin-top:5px}
+.maintenance-alert{display:grid;gap:4px;padding:12px;border:1px solid rgba(255,181,74,.42);border-radius:11px;background:rgba(100,62,13,.2)}
+.maintenance-alert strong{color:#ffd18a;font-size:10px;letter-spacing:1px}
+.maintenance-alert span{color:#ffe6bf;font-size:12px}
+.vehicle-maintenance-card .vehicle-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}
