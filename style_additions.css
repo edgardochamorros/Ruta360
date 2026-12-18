@@ -183,3 +183,12 @@ button:disabled { opacity:.6; cursor:wait; }
 .official-alerts p{font-size:12px;color:#9bb4c7}
 .alerts-safety-note{margin-top:18px;padding:12px;border-left:3px solid #ff526d;background:rgba(100,15,35,.15)}
 @media(max-width:430px){.alerts-filter-row{grid-template-columns:1fr}.alerts-topline{align-items:flex-start;flex-direction:column}.road-report-head{gap:8px}.report-delete{font-size:8px;padding:6px}}
+
+
+/* RUTA 360 · Alertas oficiales automáticas */
+.official-live-console{margin:18px 0;padding:16px;border:1px solid rgba(56,214,232,.28);border-radius:18px;background:linear-gradient(145deg,rgba(12,38,58,.82),rgba(5,13,27,.92));}
+.official-live-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.official-live-heading h3{margin:0;color:#dffaff;letter-spacing:.08em}
+.official-road-alerts-list{display:grid;gap:12px;margin:12px 0}
+.official-road-card{border-color:rgba(56,214,232,.32);background:rgba(6,24,40,.72)}
+.official-source-tag{align-self:flex-start;padding:5px 8px;border:1px solid rgba(56,214,232,.5);border-radius:999px;color:#67e8f9;font-size:.68rem;font-weight:800;letter-spacing:.08em}
