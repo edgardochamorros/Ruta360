@@ -493,14 +493,16 @@ document.addEventListener("DOMContentLoaded", () => {
     try { const d=await readDriverProfile(); $('bloodType').value=d.blood_type||''; $('medicalSeverity').value=d.medical_severity||'none'; $('medicalConditions').value=d.medical_conditions||''; $('medicalAllergies').value=d.allergies||''; $('medicalMedications').value=d.medications||''; $('medicalNotes').value=d.medical_notes||''; $('medicalShare').checked=!!d.allow_sos_sharing; } catch(e) { feedback.textContent='Error al cargar: '+e.message; }
     form.addEventListener('submit',async ev=>{ev.preventDefault();const b=form.querySelector('button[type=submit]');b.disabled=true;feedback.textContent='Guardando ficha...';try{await writeDriverProfile({blood_type:$('bloodType').value,medical_severity:$('medicalSeverity').value,medical_conditions:$('medicalConditions').value.trim(),allergies:$('medicalAllergies').value.trim(),medications:$('medicalMedications').value.trim(),medical_notes:$('medicalNotes').value.trim(),allow_sos_sharing:$('medicalShare').checked});feedback.textContent='Ficha médica guardada de forma privada.';}catch(e){feedback.textContent='No se pudo guardar: '+e.message;}finally{b.disabled=false;}});
     const contactsForm=$('sosContactForm'),contactsList=$('sosContactsList'),contactsFeedback=$('sosContactsFeedback');
+    let sosContactsCount=0;
     async function loadSosContacts(){
       if(!contactsList)return;
       contactsList.textContent='Cargando contactos...';
       const {data,error}=await window.RUTA360.supabase.from('emergency_contacts').select('id,name,relationship,phone,email').order('created_at',{ascending:true});
       if(error)throw error;
       contactsList.replaceChildren();
+      sosContactsCount=data?.length||0;
       const addButton=contactsForm?.querySelector('button[type=submit]');
-      const remaining=Math.max(0,3-(data?.length||0));
+      const remaining=Math.max(0,3-sosContactsCount);
       if(addButton){addButton.disabled=remaining===0;addButton.textContent=remaining===0?'LÍMITE DE 3 CONTACTOS ALCANZADO':'AGREGAR CONTACTO ('+remaining+' DISPONIBLES)';}
       if(!data?.length){const empty=document.createElement('p');empty.className='module-note';empty.textContent='Todavía no agregas contactos de emergencia. Puedes registrar hasta 3.';contactsList.append(empty);return;}
       const count=document.createElement('p');count.className='module-note';count.textContent=(data.length)+' de 3 contactos de emergencia registrados.';contactsList.append(count);
@@ -528,7 +530,7 @@ document.addEventListener("DOMContentLoaded", () => {
           if(!consent?.checked)throw new Error('Confirma que la persona autorizó recibir avisos SOS.');
           const {error}=await window.RUTA360.supabase.from('emergency_contacts').insert({user_id:authData.user.id,name,relationship:$('sosContactRelation').value.trim(),phone,email,consent_confirmed:true});
           if(error)throw error;contactsForm.reset();contactsFeedback.textContent='Contacto guardado. Podrá recibir tu alerta SOS por WhatsApp si tiene un número válido.';await loadSosContacts();
-        }catch(e){contactsFeedback.textContent='No se pudo guardar: '+e.message;}finally{button.disabled=false;}
+        }catch(e){contactsFeedback.textContent='No se pudo guardar: '+e.message;}finally{button.disabled=sosContactsCount>=3;}
       });
     }
     const sosButton=$('sendSosButton'),sosStatus=$('sosStatus'),sosShareTargets=$('sosShareTargets');
