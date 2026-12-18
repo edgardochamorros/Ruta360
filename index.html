@@ -1,0 +1,144 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#071426">
+  <meta name="description" content="RUTA 360 - Seguridad y asistencia para conductores en Chile">
+  <title>RUTA 360</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #071426;
+      color: #f4faff;
+      font-family: Arial, sans-serif;
+      padding-bottom: 90px;
+    }
+    header {
+      padding: 25px 20px;
+      background: linear-gradient(135deg,#102c49,#071426);
+      border-bottom: 1px solid #164d70;
+    }
+    .brand { color: #52d8ff; font-size: 27px; font-weight: bold; }
+    .subtitle { color: #a9c7dc; font-size: 13px; margin-top: 6px; }
+    main { max-width: 850px; margin: auto; padding: 20px; }
+    .welcome {
+      padding: 24px;
+      border: 1px solid #17658a;
+      border-radius: 18px;
+      background: linear-gradient(135deg,#123653,#0a1c30);
+      margin-bottom: 22px;
+    }
+    h1 { font-size: 24px; margin: 0 0 10px; }
+    p { color: #b6ccdc; line-height: 1.5; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit,minmax(145px,1fr));
+      gap: 13px;
+    }
+    .card {
+      background: #10243a;
+      border: 1px solid #1c405c;
+      border-radius: 15px;
+      padding: 19px 14px;
+      min-height: 125px;
+    }
+    .icon { font-size: 27px; }
+    .card h3 { font-size: 15px; margin: 12px 0 5px; }
+    .card p { font-size: 12px; margin: 0; }
+    .section-title { margin: 27px 0 14px; }
+    .status {
+      margin-top: 22px;
+      background: #10243a;
+      border-radius: 14px;
+      padding: 17px;
+      border: 1px solid #1c405c;
+    }
+    nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-around;
+      background: #091a2d;
+      border-top: 1px solid #1c405c;
+      padding: 13px 5px;
+    }
+    nav a { color: #64d9ff; text-decoration: none; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">◈ RUTA 360</div>
+    <div class="subtitle">SEGURIDAD · SALUD · ASISTENCIA EN RUTA</div>
+  </header>
+
+  <main>
+    <section class="welcome">
+      <h1>Bienvenido a RUTA 360</h1>
+      <p>Tu seguridad es nuestro destino. Una plataforma integral para conductores de Chile.</p>
+    </section>
+
+    <h2 class="section-title">Panel principal</h2>
+
+    <section class="grid">
+      <article class="card">
+        <div class="icon">👤</div>
+        <h3>Mi perfil</h3>
+        <p>Información del conductor</p>
+      </article>
+      <article class="card">
+        <div class="icon">🏥</div>
+        <h3>Ficha médica</h3>
+        <p>Antecedentes voluntarios</p>
+      </article>
+      <article class="card">
+        <div class="icon">🚘</div>
+        <h3>Mis vehículos</h3>
+        <p>Gestión vehicular</p>
+      </article>
+      <article class="card">
+        <div class="icon">📄</div>
+        <h3>Documentos</h3>
+        <p>Vigencias y vencimientos</p>
+      </article>
+      <article class="card">
+        <div class="icon">🛠️</div>
+        <h3>Mantenimiento</h3>
+        <p>Control de servicios</p>
+      </article>
+      <article class="card">
+        <div class="icon">🗺️</div>
+        <h3>Viajes y rutas</h3>
+        <p>Planificación de viajes</p>
+      </article>
+      <article class="card">
+        <div class="icon">🆘</div>
+        <h3>Emergencias</h3>
+        <p>Asistencia y seguridad</p>
+      </article>
+      <article class="card">
+        <div class="icon">🔔</div>
+        <h3>Notificaciones</h3>
+        <p>Alertas importantes</p>
+      </article>
+    </section>
+
+    <section class="status">
+      <h3>🛡️ Tu seguridad primero</h3>
+      <p>RUTA 360 está preparada para integrar tus datos personales y servicios de forma segura.</p>
+    </section>
+  </main>
+
+  <nav>
+    <a href="#">⌂ Inicio</a>
+    <a href="#">👤 Perfil</a>
+    <a href="#">🗺️ Rutas</a>
+    <a href="#">🆘 SOS</a>
+  </nav>
+</body>
+</html>
