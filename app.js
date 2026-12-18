@@ -232,18 +232,30 @@ document.addEventListener("DOMContentLoaded", () => {
     }).join("") || "<li>Esperando integrantes...</li>";
   }
   async function radioSendSignal(to, signal) {
-    if (!radioState?.channel) return;
-    await radioState.channel.send({ type: "broadcast", event: "signal", payload: {
-      from: radioState.userId, to, signal
+    const state = radioState;
+    if (!state?.channel) return;
+    await state.channel.send({ type: "broadcast", event: "signal", payload: {
+      from: state.userId, to, signal
     }});
+  }
+  async function radioFlushCandidates(peerId, pc) {
+    const state = radioState;
+    if (!state || !pc.remoteDescription) return;
+    const queued = state.pendingCandidates.get(peerId) || [];
+    state.pendingCandidates.set(peerId, []);
+    for (const candidate of queued) {
+      try { await pc.addIceCandidate(candidate); }
+      catch (error) { console.warn("RUTA 360 ICE candidate:", error); }
+    }
   }
   function radioCreatePeer(peerId) {
     if (radioState.peers.has(peerId)) return radioState.peers.get(peerId);
+    const state = radioState;
     const pc = new RTCPeerConnection({
       iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
     });
-    radioState.peers.set(peerId, pc);
-    radioState.stream.getTracks().forEach(track => pc.addTrack(track, radioState.stream));
+    state.peers.set(peerId, pc);
+    state.stream.getTracks().forEach(track => pc.addTrack(track, state.stream));
     pc.onicecandidate = event => {
       if (event.candidate) radioSendSignal(peerId, { type: "candidate", candidate: event.candidate }).catch(() => {});
     };
@@ -261,50 +273,81 @@ document.addEventListener("DOMContentLoaded", () => {
       audio.play().catch(() => radioMessage("Toca la pantalla para habilitar el audio recibido."));
     };
     pc.onconnectionstatechange = () => {
+      if (!radioState || radioState !== state) return;
       if (["failed", "closed"].includes(pc.connectionState)) {
         pc.close();
-        radioState?.peers.delete(peerId);
+        state.peers.delete(peerId);
+        state.pendingCandidates.delete(peerId);
         document.getElementById("radio-audio-" + peerId)?.remove();
+        if (pc.connectionState === "failed") radioMessage("Se perdió la conexión de audio con un integrante. Puedes salir y volver a entrar al canal.");
       }
     };
     return pc;
   }
   async function radioMakeOffer(peerId) {
-    if (!radioState || radioState.peers.has(peerId)) return;
+    const state = radioState;
+    if (!state || state.peers.has(peerId)) return;
     const pc = radioCreatePeer(peerId);
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
     await radioSendSignal(peerId, { type: "offer", description: pc.localDescription });
   }
   async function radioHandleSignal(payload) {
-    if (!radioState || payload.to !== radioState.userId || !payload.from) return;
+    const state = radioState;
+    if (!state || payload.to !== state.userId || !payload.from) return;
     const peerId = payload.from;
     const signal = payload.signal;
     try {
       if (signal.type === "offer") {
         const pc = radioCreatePeer(peerId);
         await pc.setRemoteDescription(signal.description);
+        await radioFlushCandidates(peerId, pc);
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
         await radioSendSignal(peerId, { type: "answer", description: pc.localDescription });
       } else if (signal.type === "answer") {
-        const pc = radioState.peers.get(peerId);
-        if (pc && pc.signalingState === "have-local-offer") await pc.setRemoteDescription(signal.description);
+        const pc = state.peers.get(peerId);
+        if (pc && pc.signalingState === "have-local-offer") {
+          await pc.setRemoteDescription(signal.description);
+          await radioFlushCandidates(peerId, pc);
+        }
       } else if (signal.type === "candidate") {
-        const pc = radioState.peers.get(peerId);
-        if (pc && pc.remoteDescription) await pc.addIceCandidate(signal.candidate);
+        const pc = state.peers.get(peerId);
+        if (!pc) return;
+        if (pc.remoteDescription) await pc.addIceCandidate(signal.candidate);
+        else state.pendingCandidates.set(peerId, [...(state.pendingCandidates.get(peerId) || []), signal.candidate]);
       }
     } catch (error) {
       console.warn("RUTA 360 radio signaling:", error);
       radioMessage("No se pudo establecer el audio con un integrante. Comprueba la conexión.");
     }
   }
+  function radioSetTransmit(active) {
+    if (!radioState) return;
+    const track = radioState.stream.getAudioTracks()[0];
+    if (!track) return;
+    track.enabled = !!active;
+    const talk = $("radioTalk");
+    if (talk) {
+      talk.classList.toggle("is-transmitting", !!active);
+      talk.textContent = active ? "🔴 TRANSMITIENDO · SUELTA PARA SILENCIAR" : "🎙️ MANTÉN PARA HABLAR";
+      talk.setAttribute("aria-pressed", active ? "true" : "false");
+    }
+    const mic = $("radioMicState");
+    if (mic) mic.textContent = active ? "MICRÓFONO ABIERTO" : "MICRÓFONO EN SILENCIO";
+    radioMessage(active ? "Estás transmitiendo. Suelta el botón para silenciar." : "Micrófono silenciado.");
+  }
   async function radioDisconnect(silent = false) {
     if (!radioState) return;
     const current = radioState;
     radioState = null;
     const talk = $("radioTalk");
-    if (talk) { talk.disabled = true; talk.classList.remove("is-transmitting"); talk.textContent = "🎙️ PULSAR PARA HABLAR"; }
+    if (talk) {
+      talk.disabled = true;
+      talk.classList.remove("is-transmitting");
+      talk.textContent = "🎙️ MANTÉN PARA HABLAR";
+      talk.setAttribute("aria-pressed", "false");
+    }
     const leave = $("radioLeave");
     if (leave) leave.disabled = true;
     const join = $("radioJoin");
@@ -340,11 +383,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const join = $("radioJoin");
     join.disabled = true;
     radioMessage("Solicitando permiso para usar el micrófono...");
+    let stream;
     try {
       const { data, error } = await window.RUTA360.supabase.auth.getUser();
       if (error) throw error;
       if (!data.user) throw new Error("Inicia sesión para utilizar la radio.");
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: {
         echoCancellation: true, noiseSuppression: true, autoGainControl: true
       }, video: false });
       stream.getAudioTracks().forEach(track => { track.enabled = false; });
@@ -352,14 +396,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const channel = window.RUTA360.supabase.channel("ruta360-radio-" + code, {
         config: { broadcast: { self: false }, presence: { key: data.user.id } }
       });
-      radioState = { userId: data.user.id, name, code, stream, channel, peers: new Map() };
+      radioState = { userId: data.user.id, name, code, stream, channel, peers: new Map(), pendingCandidates: new Map() };
       channel.on("broadcast", { event: "signal" }, ({ payload }) => radioHandleSignal(payload));
       channel.on("presence", { event: "sync" }, async () => {
         if (!radioState || radioState.channel !== channel) return;
         radioRenderMembers();
         const members = Object.values(channel.presenceState()).flat();
         if (members.length > RADIO_MAX_PEERS + 1) {
-          radioMessage("Este canal alcanzó el límite de " + (RADIO_MAX_PEERS + 1) + " integrantes.");
+          radioMessage("Este canal está pensado para un máximo de " + (RADIO_MAX_PEERS + 1) + " integrantes.");
           return;
         }
         for (const member of members) {
@@ -382,9 +426,14 @@ document.addEventListener("DOMContentLoaded", () => {
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           await radioDisconnect(true);
           radioMessage("No se pudo conectar a Supabase Realtime. Revisa tu internet e inténtalo otra vez.");
+        } else if (status === "CLOSED") {
+          radioSetStatus("CONEXIÓN INTERRUMPIDA", false);
+          radioSetTransmit(false);
+          radioMessage("Se interrumpió la señal de la radio. Comprueba internet y vuelve a conectar.");
         }
       });
     } catch (error) {
+      stream?.getTracks().forEach(track => track.stop());
       await radioDisconnect(true);
       join.disabled = false;
       radioMessage(error.name === "NotAllowedError"
@@ -393,8 +442,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
   function initializeRadio() {
-    if ($("radioJoin")?.dataset.ready) return;
-    if (!$("radioJoin")) return;
+    if ($("radioJoin")?.dataset.ready || !$("radioJoin")) return;
     $("radioJoin").dataset.ready = "1";
     $("radioGenerate").addEventListener("click", () => {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -404,16 +452,43 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     $("radioJoin").addEventListener("click", radioConnect);
     $("radioLeave").addEventListener("click", () => radioDisconnect());
-    $("radioTalk").addEventListener("click", () => {
-      if (!radioState) return;
-      const track = radioState.stream.getAudioTracks()[0];
-      if (!track) return;
-      track.enabled = !track.enabled;
-      const active = track.enabled;
-      $("radioTalk").classList.toggle("is-transmitting", active);
-      $("radioTalk").textContent = active ? "🔴 TRANSMITIENDO · SILENCIAR" : "🎙️ PULSAR PARA HABLAR";
-      $("radioMicState").textContent = active ? "MICRÓFONO ABIERTO" : "MICRÓFONO EN SILENCIO";
-      radioMessage(active ? "Estás transmitiendo tu voz al canal." : "Micrófono silenciado.");
+    const talk = $("radioTalk");
+    // PTT real: mantener presionado transmite; soltar, cancelar o perder foco silencia.
+    talk.addEventListener("pointerdown", event => {
+      if (!radioState || talk.disabled || event.button !== 0) return;
+      event.preventDefault();
+      talk.setPointerCapture?.(event.pointerId);
+      radioSetTransmit(true);
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(type =>
+      talk.addEventListener(type, () => radioSetTransmit(false))
+    );
+    talk.addEventListener("contextmenu", event => event.preventDefault());
+    talk.addEventListener("keydown", event => {
+      if ((event.code === "Space" || event.code === "Enter") && !event.repeat) {
+        event.preventDefault();
+        radioSetTransmit(true);
+      }
+    });
+    talk.addEventListener("keyup", event => {
+      if (event.code === "Space" || event.code === "Enter") {
+        event.preventDefault();
+        radioSetTransmit(false);
+      }
+    });
+    window.addEventListener("blur", () => radioSetTransmit(false));
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) radioSetTransmit(false);
+    });
+    window.addEventListener("offline", () => {
+      if (radioState) {
+        radioSetTransmit(false);
+        radioSetStatus("SIN CONEXIÓN A INTERNET", false);
+        radioMessage("Sin internet. El micrófono quedó silenciado.");
+      }
+    });
+    window.addEventListener("online", () => {
+      if (radioState) radioMessage("Internet volvió. Si la radio no se recupera sola, desconéctate y vuelve a entrar.");
     });
   }
 
