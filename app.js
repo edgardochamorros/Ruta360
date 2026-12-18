@@ -419,6 +419,7 @@ document.addEventListener("DOMContentLoaded", () => {
           await channel.track({ user_id: data.user.id, name, joined_at: new Date().toISOString() });
           radioSetStatus("CONECTADO · CANAL " + code, true);
           $("radioTalk").disabled = false;
+          $("radioTalk").textContent = "🎙️ MANTÉN PARA HABLAR";
           $("radioLeave").disabled = false;
           codeInput.disabled = true;
           radioMessage("Conectado. Comparte el código " + code + " con tu grupo para que se una.");
