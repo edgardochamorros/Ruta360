@@ -1,7 +1,7 @@
 /* RUTA 360 · Registro de notificaciones push en este dispositivo */
 (() => {
   "use strict";
-  const VAPID_PUBLIC_KEY = "BGeYuoj6AZlWol66UNXty-vsqPBT9pIf2T-7psnzdTQEacCNSrLh_pk8mnoXXlvDoDUruEAwZ95HA8yxnLZIMdA";
+  const VAPID_PUBLIC_KEY = "BIUNjByEoV7e-lPstQglfF7RV91ckrTW1PEWg5EcGtb8tSMLStPCb7vw_IOmK1mpdNAce2Gwl0_sTc4qgGBbh-A";
   const decodeKey = value => {
     const padding = "=".repeat((4 - value.length % 4) % 4);
     const raw = atob((value + padding).replace(/-/g, "+").replace(/_/g, "/"));
