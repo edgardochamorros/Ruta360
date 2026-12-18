@@ -615,13 +615,13 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         if(contacts.length){
           const smsContacts=contacts.filter(c=>{
-            if(!c.phone||!/^[+0-9\\s().-]{8,30}$/.test(c.phone))return false;
-            const digits=c.phone.replace(/\\D/g,'');
+            if(!c.phone||!/^[+0-9\s().-]{8,30}$/.test(c.phone))return false;
+            const digits=c.phone.replace(/\D/g,'');
             return digits.length>=8&&digits.length<=15;
           });
           const whatsappHeading=document.createElement('h3');whatsappHeading.textContent='🟢 ENVIAR POR WHATSAPP';sosShareTargets?.append(whatsappHeading);
           whatsappContacts.forEach(contact=>{
-            const digits=contact.phone.replace(/\\D/g,'');
+            const digits=contact.phone.replace(/\D/g,'');
             const link=document.createElement('a');
             link.className='assist-link sos-whatsapp-link';
             link.href='https://wa.me/'+digits+'?text='+encodeURIComponent(message);
