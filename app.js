@@ -148,7 +148,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <input id="reportArea" maxlength="120" placeholder="Ej. sector Huara, km aproximado..." required>
           <label for="reportDescription">Descripción</label>
           <textarea id="reportDescription" rows="3" maxlength="700" placeholder="Describe qué ocurre y qué deben considerar otros conductores..." required></textarea>
-          <div class="alerts-location-row"><button id="reportUseLocation" class="secondary-button" type="button">📍 AÑADIR UBICACIÓN GPS</button><span id="reportLocationStatus" class="module-note">Opcional. En avisos de fiscalización no se adjunta GPS.</span></div>
+          <div class="alerts-location-row"><button id="reportUseLocation" class="secondary-button" type="button">📍 AÑADIR UBICACIÓN GPS</button><span id="reportLocationStatus" class="module-note">El GPS se adjuntará automáticamente al publicar si autorizas el permiso. En avisos de fiscalización no se guarda ubicación precisa.</span></div>
           <input id="reportLat" type="hidden"><input id="reportLon" type="hidden">
           <label class="check-row"><input id="reportConfirmAccuracy" type="checkbox" required> Confirmo que el aviso es de buena fe y corresponde a información que observé o a una fuente oficial.</label>
           <button class="primary-button" type="submit">PUBLICAR ALERTA</button>
@@ -858,7 +858,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function initializeRoadReports(){
     const form=$("roadReportForm");if(!form||form.dataset.ready)return;form.dataset.ready="1";
     const category=$("reportCategory"),lat=$("reportLat"),lon=$("reportLon"),locationStatus=$("reportLocationStatus");
-    category.addEventListener("change",()=>{if(category.value==="official"){lat.value="";lon.value="";locationStatus.textContent="Por seguridad, este tipo de aviso no publica coordenadas GPS."; $("reportUseLocation").disabled=true;}else{$("reportUseLocation").disabled=false;locationStatus.textContent="Ubicación GPS opcional."; }});
+    category.addEventListener("change",()=>{if(category.value==="official"){lat.value="";lon.value="";locationStatus.textContent="Por seguridad, este tipo de aviso no publica coordenadas GPS."; $("reportUseLocation").disabled=true;}else{$("reportUseLocation").disabled=false;locationStatus.textContent="El GPS se intentará añadir automáticamente al publicar."; }});
     $("reportUseLocation").addEventListener("click",()=>{
       if(category.value==="official"){locationStatus.textContent="No se adjunta GPS a avisos de fiscalización.";return;}
       if(!navigator.geolocation){locationStatus.textContent="Este navegador no permite obtener GPS.";return;}
@@ -869,6 +869,19 @@ document.addEventListener("DOMContentLoaded", () => {
       event.preventDefault();const button=form.querySelector('button[type="submit"]'),feedback=$("reportFeedback");button.disabled=true;feedback.textContent="Publicando alerta...";
       try{
         const user=await getRoadReportUser(),type=category.value;
+        // Captura automática al publicar si el conductor no añadió GPS manualmente.
+        // Los avisos de fiscalización nunca guardan coordenadas precisas.
+        if(type!=="official"&&(!lat.value||!lon.value)&&navigator.geolocation){
+          locationStatus.textContent="Obteniendo tu ubicación automáticamente para adjuntarla al aviso...";
+          try{
+            const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:10000,maximumAge:30000}));
+            lat.value=String(position.coords.latitude);
+            lon.value=String(position.coords.longitude);
+            locationStatus.textContent="✓ Ubicación GPS añadida automáticamente a esta alerta.";
+          }catch(locationError){
+            locationStatus.textContent=locationError.code===1?"No autorizaste el GPS. Puedes publicar indicando ruta y sector; el aviso no aparecerá en el filtro por cercanía.":"No se pudo obtener GPS ahora. Puedes publicar indicando ruta y sector; el aviso no aparecerá en el filtro por cercanía.";
+          }
+        }
         const payload={user_id:user.id,category:type,road:$("reportRoad").value.trim(),area:$("reportArea").value.trim(),description:$("reportDescription").value.trim(),latitude:type==="official"||!lat.value?null:Number(lat.value),longitude:type==="official"||!lon.value?null:Number(lon.value)};
         if(!payload.road||!payload.area||!payload.description)throw new Error("Completa ruta, sector y descripción.");
         const {error}=await window.RUTA360.supabase.from("road_reports").insert(payload);if(error)throw error;
