@@ -7,7 +7,7 @@
   const $ = id => document.getElementById(id);
   let map, routeLayer, userMarker, watchId = null, routeSteps = [], routeCoords = [], nextStep = 0;
   let lastAlertAt = 0, lastPosition = null, lastRestReminder = 0, tripStartedAt = 0;
-  let active = false, leafletLoading = null, rotateLoading = null;
+  let active = false, leafletLoading = null, rotateLoading = null, routeDurationSeconds = 0;
   let lastHeading = null, lastFollowAt = 0, lastRerouteAt = 0, routeDestination = null;
   /* RUTA360_PROXIMITY_ALERTS_V1 */
   let routeCumulative = [], roadHazards = [], lastHazardFetch = 0;
@@ -18,8 +18,8 @@
     .trip360-panel{margin:20px 0;padding:17px;border:1px solid rgba(57,229,237,.35);border-radius:18px;background:linear-gradient(145deg,rgba(9,31,51,.98),rgba(3,13,27,.98))}
     .trip360-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.trip360-kicker{display:block;color:#65e5e9;font-size:9px;font-weight:800;letter-spacing:1.5px}.trip360-head h3{margin:5px 0;color:#f0fcff;font-size:17px}.trip360-pill{padding:7px 10px;border:1px solid rgba(57,229,237,.4);border-radius:30px;color:#72f0e5;font-size:9px;font-weight:800}
     .trip360-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}.trip360-stat{padding:12px;border:1px solid rgba(57,229,237,.18);border-radius:11px;background:#061729}.trip360-stat small{display:block;color:#8eabba;font-size:9px}.trip360-stat strong{display:block;margin-top:4px;color:#effcff;font-size:17px}
-    .trip360-map{height:330px;min-height:280px;border:1px solid rgba(57,229,237,.3);border-radius:14px;overflow:hidden;background:#091827}.trip360-map:fullscreen{width:100vw;height:100dvh;min-height:100dvh;border:0;border-radius:0;background:#061321}.trip360-map:-webkit-full-screen{width:100vw;height:100vh;min-height:100vh;border:0;border-radius:0;background:#061321}.trip360-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.trip360-actions button{margin:0;min-height:46px}.trip360-guidance{margin:12px 0;padding:14px;border-left:3px solid #35dce5;border-radius:9px;background:rgba(27,91,111,.2);color:#e9fbff;font-size:13px;line-height:1.5}.trip360-note{color:#a9c3d2;font-size:10px;line-height:1.5}.trip360-danger{color:#ffb6a9}.trip360-panel button:disabled{opacity:.45}
-    @media(max-width:420px){.trip360-map{height:290px}.trip360-head{align-items:flex-start}.trip360-grid{gap:7px}}
+    .trip360-map-stage{position:relative;height:66vh;min-height:420px;margin:14px 0;border:1px solid rgba(57,229,237,.34);border-radius:18px;overflow:hidden;background:#071321;box-shadow:0 12px 34px rgba(0,0,0,.32)}.trip360-map{position:absolute;inset:0;width:100%;height:100%;min-height:0;border:0;border-radius:0;background:#071321}.trip360-map:fullscreen,.trip360-map:-webkit-full-screen{width:100vw;height:100dvh;min-height:100dvh;border:0;border-radius:0;background:#061321}.trip360-map-stage .leaflet-tile-pane{filter:brightness(.82) saturate(.9)}.trip360-nav-top{position:absolute;z-index:1200;top:12px;left:12px;right:12px;display:grid;grid-template-columns:1fr auto;gap:5px 12px;align-items:center;padding:14px 16px;border:1px solid rgba(57,229,237,.35);border-radius:16px;background:rgba(3,16,30,.94);backdrop-filter:blur(14px);box-shadow:0 8px 28px rgba(0,0,0,.35);pointer-events:none}.trip360-nav-top small{grid-column:1/-1;color:#91adbf;font-size:10px;font-weight:800;letter-spacing:1px}.trip360-nav-top strong{color:#f4fdff;font-size:18px;line-height:1.25}.trip360-nav-top span{color:#65e5e9;font-size:12px;font-weight:900}.trip360-nav-bottom{position:absolute;z-index:1200;left:10px;right:10px;bottom:10px;display:grid;gap:8px;padding:10px;border:1px solid rgba(57,229,237,.28);border-radius:18px;background:rgba(3,14,27,.94);backdrop-filter:blur(14px);box-shadow:0 8px 30px rgba(0,0,0,.4)}.trip360-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0}.trip360-stat{padding:9px;border:1px solid rgba(57,229,237,.16);border-radius:10px;background:rgba(8,31,49,.88);min-width:0}.trip360-stat small{font-size:8px}.trip360-stat strong{font-size:15px;white-space:nowrap}.trip360-actions{display:flex;gap:8px;margin:0}.trip360-actions button{flex:1;margin:0;min-height:44px;padding:10px 8px;font-size:10px}.trip360-guidance{margin:0;padding:9px 11px;border-left:3px solid #35dce5;border-radius:8px;background:rgba(27,91,111,.2);color:#e9fbff;font-size:11px;line-height:1.4}.trip360-note{color:#a9c3d2;font-size:10px;line-height:1.5}.trip360-danger{color:#ffb6a9}.trip360-panel button:disabled{opacity:.45}.trip360-user-arrow{width:30px;height:38px;filter:drop-shadow(0 0 7px rgba(33,214,223,.9));transform-origin:50% 50%}.trip360-user-arrow:before{content:"";display:block;width:30px;height:38px;background:linear-gradient(180deg,#fff 0%,#35e8f1 45%,#0a9db9 100%);clip-path:polygon(50% 0,94% 100%,50% 78%,6% 100%);border:2px solid #fff}.trip360-panel.is-navigating{margin:0;padding:0;border:0;background:transparent}.trip360-panel.is-navigating>.trip360-map-stage{position:fixed;inset:0;z-index:9999;width:100vw;height:100dvh;min-height:100dvh;margin:0;border:0;border-radius:0}.trip360-panel.is-navigating>.trip360-map-stage .trip360-map{height:100dvh}.trip360-panel.is-navigating>.trip360-head,.trip360-panel.is-navigating>.trip360-note,.trip360-panel.is-navigating>.trip360-actions,.trip360-panel.is-navigating>.trip360-grid,.trip360-panel.is-navigating>#trip360Status{display:none!important}.trip360-panel.is-navigating .trip360-nav-bottom{bottom:max(10px,env(safe-area-inset-bottom));}.trip360-panel.is-navigating #trip360Start{display:none}.trip360-panel.is-navigating #trip360Stop{display:block}.trip360-panel.is-navigating #trip360Alert{font-size:10px;color:#ffcf75}.trip360-map-stage .leaflet-control-attribution{font-size:8px;background:rgba(2,12,24,.7);color:#d5e5ee}.trip360-map-stage .leaflet-control-attribution a{color:#69e6eb}
+    @media(max-width:420px){.trip360-map-stage{height:68vh;min-height:420px}.trip360-head{align-items:flex-start}.trip360-grid{gap:6px}.trip360-stat{padding:8px 6px}.trip360-stat strong{font-size:14px}.trip360-nav-top{top:8px;left:8px;right:8px;padding:12px}.trip360-nav-bottom{left:8px;right:8px;bottom:8px;padding:8px}.trip360-actions button{font-size:9px;min-height:42px}}
   `;
   document.head.appendChild(style);
 
@@ -78,19 +78,21 @@
       const url="https://router.project-osrm.org/route/v1/driving/"+a[1]+","+a[0]+";"+b[1]+","+b[0]+"?overview=full&geometries=geojson&steps=true&alternatives=true";
       const response=await fetch(url);if(!response.ok)throw new Error("No se pudo calcular la ruta.");
       const data=await response.json();if(data.code!=="Ok"||!data.routes?.length)throw new Error("No hay una ruta disponible entre esos puntos.");
-      const route=data.routes[0];routeDestination=b;routeCoords=route.geometry.coordinates.map(c=>[c[1],c[0]]);buildRouteCumulative();
+      const route=data.routes[0];routeDurationSeconds=route.duration||0;routeDestination=b;routeCoords=route.geometry.coordinates.map(c=>[c[1],c[0]]);buildRouteCumulative();
       roadHazards=[];lastHazardFetch=0;hazardAlerts.clear();
       routeSteps=route.legs.flatMap(leg=>leg.steps||[]).filter(s=>s.maneuver);
       nextStep=0;
       await loadLeaflet();
-      if(!map){map=L.map("trip360Map",{rotate:true,bearing:0,rotateControl:false}).setView(a,7);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);}
+      if(!map){map=L.map("trip360Map",{rotate:true,bearing:0,rotateControl:false}).setView(a,7);L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{maxZoom:20,attribution:"© OpenStreetMap © CARTO"}).addTo(map);}
       if(routeLayer)routeLayer.remove();
       routeLayer=L.polyline(routeCoords,{color:"#21d6df",weight:6,opacity:.9}).addTo(map);
       L.marker(a).addTo(map).bindPopup("Origen");L.marker(b).addTo(map).bindPopup("Destino");
       map.fitBounds(routeLayer.getBounds(),{padding:[24,24]});setTimeout(()=>map.invalidateSize(true),150);setTimeout(()=>map.invalidateSize(true),650);
       $("trip360Distance").textContent=formatDistance(route.distance);
       $("trip360Duration").textContent=Math.round(route.duration/60)+" min";
-      $("trip360Guidance").textContent="Ruta calculada. Revisa el trazado y completa la lista de seguridad antes de iniciar.";
+      $("trip360Guidance").textContent="Ruta calculada. Revisa el recorrido y completa la lista de seguridad antes de iniciar.";
+      $("trip360NextInstruction").textContent=routeSteps[0]?.name?"Continúa por "+routeSteps[0].name:"Ruta calculada · sigue el trazado";
+      $("trip360NextDistance").textContent="PREPARADO";
       const allChecks=[...document.querySelectorAll("[data-trip-check]")];$("trip360Start").disabled=!allChecks.length||!allChecks.every(x=>x.checked);setStatus("Ruta lista · datos de OpenStreetMap/OSRM · requiere internet.");
     } catch(error){setStatus(error.message||"Error al calcular la ruta.");}
     finally{button.disabled=false;}
@@ -206,6 +208,7 @@
       const data = await response.json();
       if (data.code !== "Ok" || !data.routes?.length) throw new Error("No hay una alternativa disponible desde esta ubicación.");
       const route = data.routes[0];
+      routeDurationSeconds=route.duration||0;
       routeCoords = route.geometry.coordinates.map(c => [c[1], c[0]]);
       buildRouteCumulative();
       routeSteps = route.legs.flatMap(leg => leg.steps || []).filter(step => step.maneuver);
@@ -220,6 +223,20 @@
     } catch (error) {
       setStatus(error.message || "No se pudo recalcular. Detente en un lugar seguro para revisar la ruta.");
     }
+  }
+
+  function updateNavigationBanner(pos) {
+    const title=$("trip360NextInstruction"),distanceBox=$("trip360NextDistance");
+    if(!title||!distanceBox)return;
+    const step=routeSteps[nextStep];
+    if(!step||!step.maneuver?.location){title.textContent="Continúa por la ruta";distanceBox.textContent="Sigue las indicaciones";return;}
+    const maneuver=step.maneuver,road=step.name?(" · "+step.name):"";
+    const labels={turn:"Gira",merge:"Incorpórate",on_ramp:"Toma la entrada",off_ramp:"Toma la salida",roundabout:"En la rotonda",fork:"Mantente en la bifurcación",end_of_road:"Al final de la vía",continue:"Continúa",new_name:"Continúa"};
+    const modifiers={"left":"a la izquierda","right":"a la derecha","slight left":"ligeramente a la izquierda","slight right":"ligeramente a la derecha","sharp left":"cerrado a la izquierda","sharp right":"cerrado a la derecha","straight":"derecho","uturn":"y da la vuelta"};
+    const action=labels[maneuver.type]||"Prepárate";
+    const direction=modifiers[maneuver.modifier]||"";
+    title.textContent=(action+" "+direction+road).trim();
+    distanceBox.textContent=formatDistance(distance(pos,[maneuver.location[1],maneuver.location[0]]));
   }
 
   function updatePosition(position) {
@@ -237,7 +254,7 @@
       }
     }
     if(map){
-      if(!userMarker)userMarker=L.circleMarker(pos,{radius:8,color:"#fff",weight:2,fillColor:"#21d6df",fillOpacity:1}).addTo(map);
+      if(!userMarker)userMarker=L.marker(pos,{icon:L.divIcon({className:"trip360-user-marker",html:"<div class=\"trip360-user-arrow\"></div>",iconSize:[30,38],iconAnchor:[15,19]}),zIndexOffset:1200}).addTo(map);
       else userMarker.setLatLng(pos);
       if(active&&Date.now()-lastFollowAt>700) {
         lastFollowAt=Date.now();
@@ -246,6 +263,11 @@
     }
     $("trip360Speed").textContent=speed==null?"—":Math.round(speed*3.6)+" km/h";
     if(routeCoords.length){
+      const progressIndex=nearestRouteIndex(pos).index;
+      const totalMeters=routeCumulative[routeCumulative.length-1]||0;
+      const remainingMeters=Math.max(0,totalMeters-(routeCumulative[progressIndex]||0));
+      if(active){$("trip360Distance").textContent=formatDistance(remainingMeters);$("trip360Duration").textContent=Math.max(1,Math.round((remainingMeters/Math.max(1,totalMeters))*Number(routeDurationSeconds||0)/60))+" min";}
+      updateNavigationBanner(pos);
       refreshRoadHazards(pos);
       evaluateRoadHazards(pos);
       const offRoute=nearestRouteDistance(pos);
@@ -270,6 +292,8 @@
     if(!routeCoords.length){say("Primero calcula la ruta entre origen y destino.");return;}
     if(!navigator.geolocation){say("Este dispositivo no ofrece GPS en el navegador.");return;}
     if(!window.isSecureContext){say("El GPS requiere una conexión segura HTTPS.");return;}
+    const panel=$( "trip360Panel" ); if(panel)panel.classList.add("is-navigating");
+    $( "trip360State" ).textContent="EN RUTA";
     watchId=navigator.geolocation.watchPosition(updatePosition,error=>{
       const msg=error.code===1?"Permiso GPS denegado. Autoriza la ubicación en el navegador.":"No se pudo obtener GPS. Comprueba la señal y el permiso.";
       setStatus(msg);
@@ -277,11 +301,13 @@
     active=true;tripStartedAt=Date.now();lastRestReminder=tripStartedAt;lastFollowAt=0;
     $("trip360Start").disabled=true;$("trip360Stop").disabled=false;
     setStatus("VIAJE ACTIVO · GPS EN SEGUIMIENTO · MAPA SIGUIENDO TU RUMBO");say("Modo Viaje 360 iniciado. El mapa seguirá tu posición y orientación. Conduce con atención y sigue la señalización vial.");
-    if(map){setTimeout(()=>{map.invalidateSize(true);if(lastPosition)map.setView(lastPosition,16);},250);}
+    if(map){setTimeout(()=>{map.invalidateSize(true);if(lastPosition)map.setView(lastPosition,17);},250);}
   }
   function stopTrip() {
     if(watchId!==null)navigator.geolocation.clearWatch(watchId);
     watchId=null;active=false;lastHeading=null;
+    const panel=$( "trip360Panel" ); if(panel)panel.classList.remove("is-navigating");
+    $("trip360State").textContent="DETENIDO";
     $("trip360Start").disabled=false;$("trip360Stop").disabled=true;
     if("speechSynthesis"in window)window.speechSynthesis.cancel();
     setStatus("Viaje detenido. El seguimiento GPS está apagado.");
@@ -296,7 +322,8 @@
     $("tripDestination").value=trip.destination||"";
     $("tripDate").value=trip.departure_date||"";
     $("tripNotes").value=trip.notes||"";
-    routeCoords=[];routeSteps=[];routeCumulative=[];roadHazards=[];hazardAlerts.clear();nextStep=0;
+    routeCoords=[];routeSteps=[];routeCumulative=[];roadHazards=[];hazardAlerts.clear();nextStep=0;routeDurationSeconds=0;
+    const navPanel=$( "trip360Panel" ); if(navPanel)navPanel.classList.remove("is-navigating");
     if(routeLayer){routeLayer.remove();routeLayer=null;}
     $("trip360Distance").textContent="—";
     $("trip360Duration").textContent="—";
@@ -318,14 +345,19 @@
     if(!form||$("trip360Panel"))return;
     const panel=document.createElement("section");panel.id="trip360Panel";panel.className="trip360-panel";
     panel.innerHTML=`
-      <div class="trip360-head"><div><span class="trip360-kicker">RUTA 360 · NAVEGACIÓN ASISTIDA</span><h3>MODO VIAJE 360</h3></div><span class="trip360-pill">GPS EN VIVO</span></div>
-      <p class="trip360-note">Calcula una ruta conectada, revisa el mapa y activa el GPS. Las indicaciones por voz son asistenciales; no sustituyen la señalización ni la navegación certificada. Mantén el teléfono montado y no lo manipules mientras conduces.</p>
-      <div class="trip360-actions"><button id="trip360BackToSaved" class="secondary-button" type="button">← MIS VIAJES GUARDADOS</button><button id="trip360Calculate" class="secondary-button" type="button">CALCULAR RUTA</button></div><div class="trip360-actions"><button id="trip360Start" class="primary-button" type="button" disabled>INICIAR VIAJE</button></div>
-      <div class="trip360-grid"><div class="trip360-stat"><small>DISTANCIA DE RUTA</small><strong id="trip360Distance">—</strong></div><div class="trip360-stat"><small>TIEMPO ESTIMADO</small><strong id="trip360Duration">—</strong></div><div class="trip360-stat"><small>VELOCIDAD GPS</small><strong id="trip360Speed">—</strong></div><div class="trip360-stat"><small>ESTADO</small><strong id="trip360State">LISTO</strong></div></div>
-      <div id="trip360Map" class="trip360-map" role="region" aria-label="Mapa de navegación del viaje"></div>
-      <div id="trip360Guidance" class="trip360-guidance" aria-live="polite">Completa origen y destino y calcula tu recorrido.</div>
-      <div class="trip360-guidance" style="border-left-color:#eab308" aria-live="polite"><strong>ALERTA VIAL PRÓXIMA</strong><div id="trip360Alert">Las señales y reductores aparecerán cuando haya datos cartográficos disponibles.</div></div>
-      <div class="trip360-actions"><button id="trip360Stop" class="sos-button" type="button" disabled>DETENER VIAJE</button><button id="trip360Recenter" class="secondary-button" type="button">CENTRAR GPS</button></div>
+      <div class="trip360-head"><div><span class="trip360-kicker">RUTA 360 · NAVEGACIÓN ASISTIDA</span><h3>NAVEGACIÓN EN RUTA</h3></div><span class="trip360-pill">MAPA EN VIVO</span></div>
+      <p class="trip360-note">Planifica tu recorrido y activa el seguimiento GPS. Usa el mapa con el vehículo detenido; las indicaciones son asistenciales y no sustituyen la señalización vial.</p>
+      <div class="trip360-actions"><button id="trip360BackToSaved" class="secondary-button" type="button">← MIS VIAJES</button><button id="trip360Calculate" class="primary-button" type="button">CALCULAR RUTA</button></div>
+      <div class="trip360-map-stage">
+        <div id="trip360Map" class="trip360-map" role="region" aria-label="Mapa de navegación y recorrido"></div>
+        <div class="trip360-nav-top"><small>PRÓXIMA INDICACIÓN</small><strong id="trip360NextInstruction">Calcula tu recorrido</strong><span id="trip360NextDistance">—</span></div>
+        <div class="trip360-nav-bottom">
+          <div class="trip360-grid"><div class="trip360-stat"><small>RESTANTE</small><strong id="trip360Distance">—</strong></div><div class="trip360-stat"><small>LLEGADA EST.</small><strong id="trip360Duration">—</strong></div><div class="trip360-stat"><small>VELOCIDAD</small><strong id="trip360Speed">—</strong></div><div class="trip360-stat" style="display:none"><small>ESTADO</small><strong id="trip360State">LISTO</strong></div></div>
+          <div class="trip360-actions"><button id="trip360Start" class="primary-button" type="button" disabled>INICIAR VIAJE</button><button id="trip360Stop" class="sos-button" type="button" disabled>DETENER</button><button id="trip360Recenter" class="secondary-button" type="button">CENTRAR</button></div>
+          <div id="trip360Guidance" class="trip360-guidance" aria-live="polite">Completa origen y destino y calcula tu recorrido.</div>
+          <div class="trip360-guidance" style="border-left-color:#eab308"><strong>ALERTA VIAL</strong><div id="trip360Alert">Esperando información cartográfica.</div></div>
+        </div>
+      </div>
       <div class="trip360-actions"><button id="trip360Fullscreen" class="secondary-button" type="button">⛶ PANTALLA COMPLETA</button></div>
       <p id="trip360Status" class="trip360-note" role="status" aria-live="polite">Esperando que calcules una ruta.</p>
       <p class="trip360-note trip360-danger">La navegación y alertas necesitan internet y pueden perder precisión o cobertura. El GPS del navegador puede detenerse si el sistema suspende la app en segundo plano. No es un sistema de seguridad certificado ni detecta automáticamente el estado de neumáticos o combustible.</p>`;
