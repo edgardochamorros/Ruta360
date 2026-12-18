@@ -47,10 +47,12 @@ document.addEventListener("DOMContentLoaded", () => {
     radio: { icon: "📡", title: "Radio de ruta", html: `
       <p>Espacio destinado a la comunicación entre integrantes de un grupo.</p>
       <div class="info-tile"><strong>Comunicación grupal</strong><span>La radio/VHF por internet requiere integrar un servicio de comunicación en tiempo real. No está activa todavía.</span></div>` },
-    emergencia: { icon: "🩺", title: "Mi perfil SOS", html: `
-      <div class="warning-panel"><strong>Información importante</strong><span>Este perfil todavía no está conectado al envío de alertas. Completarlo aquí no notifica automáticamente a tus contactos.</span></div>
-      <div class="info-tile"><strong>Datos de emergencia</strong><span>Esta sección permitirá registrar contacto de emergencia, grupo sanguíneo y antecedentes relevantes que decidas compartir.</span></div>
-      <p class="module-note">Si estás en una emergencia real, contacta directamente a los servicios de emergencia de tu zona.</p>` },
+    perfil: { icon: "👤", title: "Mi perfil de conductor", html: `
+      <p>Administra tus datos personales y de contacto. Tu información queda privada en tu cuenta.</p>
+      <form id="profileForm" class="data-form"><h3>DATOS DEL CONDUCTOR</h3><label for="profileName">Nombre completo</label><input id="profileName" maxlength="120"><label for="profilePhone">Teléfono</label><input id="profilePhone" type="tel" maxlength="30"><label for="profileCity">Ciudad o región</label><input id="profileCity" maxlength="100"><label for="profileEmergencyName">Contacto de emergencia</label><input id="profileEmergencyName" maxlength="120"><label for="profileEmergencyPhone">Teléfono del contacto</label><input id="profileEmergencyPhone" type="tel" maxlength="30"><button class="primary-button" type="submit">GUARDAR MI PERFIL</button><p id="profileFeedback" class="module-note" role="status"></p></form>` },
+    emergencia: { icon: "🩺", title: "Mi perfil SOS y salud", html: `
+      <div class="warning-panel"><strong>Ficha médica privada</strong><span>Solo tú puedes consultar y modificar estos datos desde tu cuenta. No se comparten automáticamente con otros conductores.</span></div><p>Registra voluntariamente información que podría ayudar en una emergencia.</p>
+      <form id="medicalForm" class="data-form"><h3>FICHA MÉDICA DE EMERGENCIA</h3><label for="bloodType">Grupo sanguíneo</label><select id="bloodType"><option value="">No informado</option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>No lo sé</option></select><label for="medicalSeverity">Prioridad médica</label><select id="medicalSeverity"><option value="none">Sin prioridad indicada</option><option value="low">Verde · Antecedente relevante</option><option value="medium">Amarillo · Requiere atención</option><option value="high">Rojo · Condición crítica</option></select><label for="medicalConditions">Enfermedades o condiciones</label><textarea id="medicalConditions" rows="3" maxlength="2000" placeholder="Ej. diabetes, epilepsia, hipertensión, problemas cardíacos..."></textarea><label for="medicalAllergies">Alergias</label><textarea id="medicalAllergies" rows="2" maxlength="1500"></textarea><label for="medicalMedications">Medicamentos importantes</label><textarea id="medicalMedications" rows="2" maxlength="1500"></textarea><label for="medicalNotes">Otra información importante</label><textarea id="medicalNotes" rows="3" maxlength="2000"></textarea><label class="check-row"><input id="medicalShare" type="checkbox"> Autorizo compartir estos datos en una futura función SOS.</label><button class="primary-button" type="submit">GUARDAR FICHA MÉDICA</button><p id="medicalFeedback" class="module-note" role="status"></p></form><p class="module-note">Esta ficha no realiza diagnósticos. El SOS todavía no envía alertas ni comparte ubicación.</p>` },
     asistencia: { icon: "🛠️", title: "Asistencia", html: `
       <p>Acceso a información útil cuando tengas un inconveniente en carretera.</p>
       <div class="module-grid">
@@ -163,6 +165,30 @@ document.addEventListener("DOMContentLoaded", () => {
     await loadTrips();
   }
 
+
+  async function readDriverProfile() {
+    const {data,error}=await window.RUTA360.supabase.from('driver_profiles').select('*').maybeSingle();
+    if(error) throw error; return data||{};
+  }
+  async function writeDriverProfile(values) {
+    const {data,error}=await window.RUTA360.supabase.auth.getUser();
+    if(error) throw error; if(!data.user) throw new Error('Sesión no activa.');
+    const result=await window.RUTA360.supabase.from('driver_profiles').upsert({user_id:data.user.id,...values},{onConflict:'user_id'});
+    if(result.error) throw result.error;
+  }
+  async function initializeProfile() {
+    const form=$('profileForm'); if(!form||form.dataset.ready) return; form.dataset.ready='1';
+    const feedback=$('profileFeedback');
+    try { const d=await readDriverProfile(); $('profileName').value=d.full_name||''; $('profilePhone').value=d.phone||''; $('profileCity').value=d.city||''; $('profileEmergencyName').value=d.emergency_contact_name||''; $('profileEmergencyPhone').value=d.emergency_contact_phone||''; } catch(e) { feedback.textContent='Error al cargar: '+e.message; }
+    form.addEventListener('submit',async ev=>{ev.preventDefault();const b=form.querySelector('button[type=submit]');b.disabled=true;feedback.textContent='Guardando...';try{await writeDriverProfile({full_name:$('profileName').value.trim(),phone:$('profilePhone').value.trim(),city:$('profileCity').value.trim(),emergency_contact_name:$('profileEmergencyName').value.trim(),emergency_contact_phone:$('profileEmergencyPhone').value.trim()});feedback.textContent='Perfil guardado correctamente.';}catch(e){feedback.textContent='No se pudo guardar: '+e.message;}finally{b.disabled=false;}});
+  }
+  async function initializeMedical() {
+    const form=$('medicalForm'); if(!form||form.dataset.ready) return; form.dataset.ready='1';
+    const feedback=$('medicalFeedback');
+    try { const d=await readDriverProfile(); $('bloodType').value=d.blood_type||''; $('medicalSeverity').value=d.medical_severity||'none'; $('medicalConditions').value=d.medical_conditions||''; $('medicalAllergies').value=d.allergies||''; $('medicalMedications').value=d.medications||''; $('medicalNotes').value=d.medical_notes||''; $('medicalShare').checked=!!d.allow_sos_sharing; } catch(e) { feedback.textContent='Error al cargar: '+e.message; }
+    form.addEventListener('submit',async ev=>{ev.preventDefault();const b=form.querySelector('button[type=submit]');b.disabled=true;feedback.textContent='Guardando ficha...';try{await writeDriverProfile({blood_type:$('bloodType').value,medical_severity:$('medicalSeverity').value,medical_conditions:$('medicalConditions').value.trim(),allergies:$('medicalAllergies').value.trim(),medications:$('medicalMedications').value.trim(),medical_notes:$('medicalNotes').value.trim(),allow_sos_sharing:$('medicalShare').checked});feedback.textContent='Ficha médica guardada de forma privada.';}catch(e){feedback.textContent='No se pudo guardar: '+e.message;}finally{b.disabled=false;}});
+  }
+
   function showMessage(message, type = "") {
     authMessage.textContent = message;
     authMessage.className = `feedback ${type}`;
@@ -215,6 +241,8 @@ document.addEventListener("DOMContentLoaded", () => {
     $("moduleTitle").textContent = module.title;
     $("moduleContent").innerHTML = module.html;
     if (key === "viajes") initializeTrips();
+    if (key === "perfil") initializeProfile();
+    if (key === "emergencia") initializeMedical();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
