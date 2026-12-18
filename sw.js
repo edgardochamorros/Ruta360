@@ -16,6 +16,19 @@ self.addEventListener("activate", event => {
   })());
 });
 
+
+self.addEventListener("push", event => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch (_) {}
+  event.waitUntil(self.registration.showNotification(payload.title || "🆘 RUTA 360 · EMERGENCIA SOS", {
+    body: payload.body || "Un contacto de emergencia necesita ayuda. Toca para abrir RUTA 360.",
+    icon: "./icon-192.png", badge: "./icon-192.png",
+    tag: payload.tag || "ruta360-contact-sos", renotify: true,
+    requireInteraction: true, vibrate: [300, 120, 300, 120, 600],
+    data: { url: payload.url || "./?sosFicha=1" }
+  }));
+});
+
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   const target = event.notification.data?.url || new URL("/?sosFicha=1", self.location.origin).href;
