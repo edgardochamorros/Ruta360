@@ -786,8 +786,11 @@ document.addEventListener("DOMContentLoaded", () => {
     try{
       const center=await ensureRoadAlertsRadius();
       status.textContent="Buscando alertas oficiales · "+center.radiusKm+" km · "+center.zoneLabel+"...";
+      const latDelta=center.radiusKm/111,lonDelta=center.radiusKm/(111*Math.max(0.2,Math.cos(center.latitude*Math.PI/180)));
+      const searchEnvelope={xmin:center.longitude-lonDelta,ymin:center.latitude-latDelta,xmax:center.longitude+lonDelta,ymax:center.latitude+latDelta,spatialReference:{wkid:4326}};
       const params=new URLSearchParams({
         where:"1=1",
+        geometry:JSON.stringify(searchEnvelope),geometryType:"esriGeometryEnvelope",spatialRel:"esriSpatialRelIntersects",
         outFields:"OBJECTID,ESTADO,DIRECCION,FECHA_INGRESO,FECHA_EMERGENCIA,RESUMEN_EMERGENCIA,NIVEL_DE_GRAVEDAD,DESCRIPCION_DETALLADA,CAMINO,NOMBRE_CAMINO,REGION,KM_INICIO_SEGMENTO,KM_FIN_SEGMENTO,TRANSITO,RESTRICCION",
         returnGeometry:"true",outSR:"4326",orderByFields:"FECHA_INGRESO DESC",resultRecordCount:"100",f:"json"
       });
