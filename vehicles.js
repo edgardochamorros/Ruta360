@@ -129,61 +129,66 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         loadVehicles();
-      });
+    
+async function saveVehicle(event) {
+  event.preventDefault();
+
+  const message = document.getElementById("vehicleMessage");
+  const id = document.getElementById("vehicleId").value;
+
+  message.textContent = "Verificando usuario...";
+
+  // Obtener usuario autenticado
+  const { data: authData, error: authError } = await db.auth.getUser();
+
+  if (authError || !authData.user) {
+    message.textContent = "Error: debes iniciar sesión nuevamente.";
+    return;
+  }
+
+  const user = authData.user;
+
+  // Datos del vehículo
+  const vehicle = {
+    user_id: user.id,
+    brand: document.getElementById("vehicleBrand").value.trim(),
+    model: document.getElementById("vehicleModel").value.trim(),
+    vehicle_year: Number(document.getElementById("vehicleYear").value) || null,
+    plate: document.getElementById("vehiclePlate").value.trim().toUpperCase(),
+    mileage: Number(document.getElementById("vehicleMileage").value) || 0,
+    fuel_type: document.getElementById("vehicleFuel").value,
+    notes: document.getElementById("vehicleNotes").value.trim(),
+    updated_at: new Date().toISOString()
+  };
+
+  message.textContent = "Guardando en la nube...";
+
+  let result;
+
+  if (id) {
+    result = await db
+      .from("vehicles")
+      .update(vehicle)
+      .eq("id", id)
+      .eq("user_id", user.id);
+  } else {
+    result = await db
+      .from("vehicles")
+      .insert(vehicle);
+  }
+
+  if (result.error) {
+    message.textContent = "Error: " + result.error.message;
+    return;
+  }
+
+  message.textContent = "¡Vehículo guardado correctamente!";
+
+  await loadVehicles();
+}
+
+        });
     });
   }
 
-  async function saveVehicle(event) {
-    event.preventDefault();
-
-    const message = document.getElementById("vehicleMessage");
-    const id = document.getElementById("vehicleId").value;
-
-    const vehicle = {
-      brand: document.getElementById("vehicleBrand").value.trim(),
-      model: document.getElementById("vehicleModel").value.trim(),
-      vehicle_year: Number(document.getElementById("vehicleYear").value) || null,
-      plate: document.getElementById("vehiclePlate").value.trim().toUpperCase(),
-      mileage: Number(document.getElementById("vehicleMileage").value) || 0,
-      fuel_type: document.getElementById("vehicleFuel").value,
-      notes: document.getElementById("vehicleNotes").value.trim(),
-      updated_at: new Date().toISOString()
-    };
-
-    message.textContent = "Guardando en la nube...";
-
-    let result;
-
-    if (id) {
-      result = await db.from("vehicles").update(vehicle).eq("id", id);
-    } else {
-      result = await db.from("vehicles").insert(vehicle);
-    }
-
-    if (result.error) {
-      message.textContent = "Error: " + result.error.message;
-      return;
-    }
-
-    await loadVehicles();
-  }
-
-  function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, char => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    })[char]);
-  }
-
-  document.addEventListener("click", event => {
-    const card = event.target.closest(".menu-card[data-section='vehiculo']");
-    const start = event.target.closest("#startButton");
-
-    if (card || start) {
-      setTimeout(loadVehicles, 0);
-    }
-  });
-});
+  
