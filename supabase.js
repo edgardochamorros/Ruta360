@@ -5,9 +5,9 @@
 ===================================== */
 
 // CONFIGURACIÓN DEL PROYECTO
-const SUPABASE_URL = "https://TU-PROYECTO.supabase.co";
+const SUPABASE_URL = "https://https://ruta360-nu.vercel.app";
 
-const SUPABASE_ANON_KEY = "TU_CLAVE_PUBLICA_ANON";
+const SUPABASE_ANON_KEY = "sb_publishable_1W2q6dMTHd77Ux2xUU1c-Q_MVLXQav6"
 
 // CLIENTE SUPABASE
 const supabaseClient = window.supabase.createClient(
