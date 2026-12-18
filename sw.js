@@ -1,5 +1,5 @@
 /* RUTA 360 - Service Worker */
-const CACHE_NAME = "ruta360-v23";
+const CACHE_NAME = "ruta360-v24";
 const APP_FILES = [
   "./","./index.html","./style.css","./style_additions.css",
   "./app.js","./supabase.js","./vehicles.js","./trip-mode.js","./manifest.json",
@@ -15,6 +15,23 @@ self.addEventListener("activate", event => {
     await self.clients.claim();
   })());
 });
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const target = event.notification.data?.url || new URL("/?sosFicha=1", self.location.origin).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if ("focus" in client) {
+        await client.focus();
+        if ("navigate" in client) await client.navigate(target);
+        return;
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
+  })());
+});
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
