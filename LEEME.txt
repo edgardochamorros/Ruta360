@@ -1,0 +1,23 @@
+RUTA 360 — PAQUETE DE REPARACIÓN DE ACCESO Y NAVEGACIÓN
+
+Archivos:
+- index.html: pantalla de acceso + centro de control protegido por sesión.
+- app.js: login, registro, recuperación de contraseña, logout y navegación.
+- supabase.js: conserva URL y clave pública del proyecto actual; agrega recuperación.
+- style_additions.css: estilos nuevos para acceso y vistas de módulos. index.html ya lo carga.
+- sw.js: caché versionada para que el navegador descargue la versión nueva.
+
+INSTALACIÓN:
+1. En GitHub, abre el repositorio edgardochamorros/Ruta360.
+2. Descarga una copia de seguridad de los archivos actuales.
+3. Sube/reemplaza los cinco archivos de código: index.html, app.js, supabase.js, style_additions.css y sw.js.
+4. Haz commit en main (o crea una rama y luego un Pull Request).
+5. Espera el despliegue de Vercel y abre la web en una pestaña incógnita o limpia los datos del sitio/PWA.
+
+IMPORTANTE:
+- No modifica tablas ni datos de Supabase.
+- No cambia las cuentas existentes.
+- La URL y clave pública de Supabase se mantienen como estaban en el repositorio.
+- Si Supabase tiene confirmación de correo habilitada, el usuario deberá confirmar el correo antes del primer inicio de sesión.
+- Revisa en Supabase Authentication > URL Configuration que la URL de Vercel esté permitida en Site URL y Redirect URLs.
+- SOS y los módulos avanzados se muestran como no integrados: este paquete no envía alertas SOS ni guarda datos de esos módulos.

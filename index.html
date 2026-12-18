@@ -1,205 +1,112 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <title>RUTA 360 | EN RUTA</title>
-
-  <meta name="description" content="RUTA 360: tu compañero inteligente de viaje, seguridad y asistencia en carretera.">
-
   <meta name="theme-color" content="#050b16">
-
+  <meta name="description" content="RUTA 360: tu compañero inteligente de viaje, seguridad y asistencia en carretera.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="RUTA 360">
-
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" href="./icon-512.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style_additions.css">
+  <title>RUTA 360 | EN RUTA</title>
 </head>
-
 <body>
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-icon">E</div>
+        <div><h1>EN RUTA</h1><span>RUTA 360 SYSTEM</span></div>
+      </div>
+      <div class="auth-orbit">360°</div>
+      <p class="eyebrow">TU CAMINO COMIENZA AQUÍ</p>
+      <h2 id="authTitle">Bienvenido de nuevo</h2>
+      <p class="auth-description" id="authDescription">Inicia sesión para entrar a tu centro de control.</p>
+      <form id="authForm" novalidate>
+        <label for="authEmail">Correo electrónico</label>
+        <input id="authEmail" name="email" type="email" autocomplete="email" placeholder="tu@correo.com" required>
+        <label for="authPassword">Contraseña</label>
+        <input id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="Tu contraseña" minlength="6" required>
+        <button id="authSubmit" class="primary-button auth-submit" type="submit">INICIAR SESIÓN</button>
+      </form>
+      <button id="forgotPassword" class="text-button" type="button">¿Olvidaste tu contraseña?</button>
+      <div class="auth-divider"><span>O BIEN</span></div>
+      <button id="toggleAuthMode" class="secondary-button" type="button">CREAR UNA CUENTA</button>
+      <p id="authMessage" class="feedback" role="status" aria-live="polite"></p>
+      <p class="auth-footnote">Acceso protegido por Supabase · RUTA 360</p>
+    </div>
+  </div>
 
-  <div class="app-container">
-
+  <div id="appScreen" class="app-container" hidden>
     <header class="top-header">
       <div class="brand">
         <div class="brand-icon">E</div>
-        <div>
-          <h1>EN RUTA</h1>
-          <span>RUTA 360 SYSTEM</span>
-        </div>
+        <div><h1>EN RUTA</h1><span>RUTA 360 SYSTEM</span></div>
       </div>
-
-      <div class="connection-status">
-        <span class="status-light"></span>
-        SISTEMA ACTIVO
+      <div class="header-actions">
+        <span class="connection-status"><span class="status-light"></span><span id="sessionStatus">SESIÓN ACTIVA</span></span>
+        <button id="logoutButton" class="logout-button" type="button">SALIR</button>
       </div>
     </header>
 
     <main>
-
-      <section class="hero">
-        <div class="hero-content">
-          <span class="welcome-label">BIENVENIDO A TU CAMINO</span>
-
-          <h2>
-            TU RUTA.<br>
-            TU SEGURIDAD.<br>
-            <span>TU UNIVERSO.</span>
-          </h2>
-
-          <p>
-            Tecnología inteligente para acompañarte
-            en cada kilómetro.
-          </p>
-
-          <div class="hero-buttons">
-            <button class="primary-button" id="startButton">
-              INICIAR VIAJE
-            </button>
-
-            <button class="sos-button" id="sosButton">
-              SOS
-            </button>
+      <section id="homeView">
+        <section class="hero">
+          <div class="hero-content">
+            <span class="welcome-label">BIENVENIDO A TU CAMINO</span>
+            <h2>TU RUTA.<br>TU SEGURIDAD.<br><span>TU UNIVERSO.</span></h2>
+            <p>Tecnología inteligente para acompañarte en cada kilómetro.</p>
+            <div class="hero-buttons">
+              <button class="primary-button" id="startButton" type="button">INICIAR VIAJE</button>
+              <button class="sos-button" id="sosButton" type="button">SOS</button>
+            </div>
           </div>
-        </div>
+          <div class="road-visual"><div class="road-circle"><div class="road-symbol">360°</div><span>CONTROL TOTAL</span></div></div>
+        </section>
 
-        <div class="road-visual">
-          <div class="road-circle">
-            <div class="road-symbol">360°</div>
-            <span>CONTROL TOTAL</span>
+        <section class="dashboard">
+          <div class="section-heading"><h2>MI CENTRO DE CONTROL</h2><span>RUTA 360</span></div>
+          <div class="menu-grid">
+            <button class="menu-card" data-section="viajes" type="button"><span class="menu-icon">🧭</span><strong>RUTAS Y VIAJES</strong><small>Planifica tu recorrido</small></button>
+            <button class="menu-card" data-section="vehiculo" type="button"><span class="menu-icon">🚗</span><strong>MI VEHÍCULO</strong><small>Mantenimiento y datos</small></button>
+            <button class="menu-card" data-section="comunidad" type="button"><span class="menu-icon">👥</span><strong>COMUNIDAD</strong><small>Grupos y compañeros</small></button>
+            <button class="menu-card" data-section="radio" type="button"><span class="menu-icon">📡</span><strong>RADIO DE RUTA</strong><small>Comunicación grupal</small></button>
+            <button class="menu-card" data-section="emergencia" type="button"><span class="menu-icon">🩺</span><strong>MI PERFIL SOS</strong><small>Información de emergencia</small></button>
+            <button class="menu-card" data-section="asistencia" type="button"><span class="menu-icon">🛠️</span><strong>ASISTENCIA</strong><small>Ayuda en carretera</small></button>
+            <button class="menu-card" data-section="lugares" type="button"><span class="menu-icon">📍</span><strong>LUGARES SEGUROS</strong><small>Paradas y servicios</small></button>
+            <button class="menu-card" data-section="reportes" type="button"><span class="menu-icon">⚠️</span><strong>REPORTES</strong><small>Alertas en carretera</small></button>
           </div>
-        </div>
+        </section>
+
+        <section class="emergency-panel">
+          <div><span class="emergency-label">ASISTENCIA PRIORITARIA</span><h2>¿NECESITAS AYUDA?</h2><p>Revisa tu perfil y tus herramientas de emergencia.</p></div>
+          <button id="emergencyButton" type="button">REVISAR PERFIL SOS</button>
+        </section>
       </section>
 
-      <section class="dashboard">
-
-        <div class="section-heading">
-          <h2>MI CENTRO DE CONTROL</h2>
-          <span>RUTA 360</span>
-        </div>
-
-        <div class="menu-grid">
-
-          <button class="menu-card" data-section="viajes">
-            <span class="menu-icon">🧭</span>
-            <strong>RUTAS Y VIAJES</strong>
-            <small>Planifica tu recorrido</small>
-          </button>
-
-          <button class="menu-card" data-section="vehiculo">
-            <span class="menu-icon">🚗</span>
-            <strong>MI VEHÍCULO</strong>
-            <small>Mantenimiento y datos</small>
-          </button>
-
-          <button class="menu-card" data-section="comunidad">
-            <span class="menu-icon">👥</span>
-            <strong>COMUNIDAD</strong>
-            <small>Grupos y compañeros</small>
-          </button>
-
-          <button class="menu-card" data-section="radio">
-            <span class="menu-icon">📡</span>
-            <strong>RADIO DE RUTA</strong>
-            <small>Comunicación grupal</small>
-          </button>
-
-          <button class="menu-card" data-section="emergencia">
-            <span class="menu-icon">🩺</span>
-            <strong>MI PERFIL SOS</strong>
-            <small>Información de emergencia</small>
-          </button>
-
-          <button class="menu-card" data-section="asistencia">
-            <span class="menu-icon">🛠️</span>
-            <strong>ASISTENCIA</strong>
-            <small>Ayuda en carretera</small>
-          </button>
-
-          <button class="menu-card" data-section="lugares">
-            <span class="menu-icon">📍</span>
-            <strong>LUGARES SEGUROS</strong>
-            <small>Paradas y servicios</small>
-          </button>
-
-          <button class="menu-card" data-section="reportes">
-            <span class="menu-icon">⚠️</span>
-            <strong>REPORTES</strong>
-            <small>Alertas en carretera</small>
-          </button>
-
-        </div>
+      <section id="moduleView" class="module-view" hidden>
+        <button id="backHomeButton" class="back-button" type="button">← VOLVER AL CENTRO DE CONTROL</button>
+        <div class="module-heading"><span id="moduleIcon" class="module-icon">🧭</span><div><p class="eyebrow">RUTA 360 / MÓDULO</p><h2 id="moduleTitle">Rutas y viajes</h2></div></div>
+        <div id="moduleContent" class="module-content"></div>
       </section>
-
-      <section class="emergency-panel">
-        <div>
-          <span class="emergency-label">ASISTENCIA PRIORITARIA</span>
-          <h2>¿NECESITAS AYUDA?</h2>
-          <p>Accede rápidamente a tus herramientas de emergencia.</p>
-        </div>
-
-        <button id="emergencyButton">
-          ACTIVAR SOS
-        </button>
-      </section>
-
     </main>
-
-    <footer>
-      <p>RUTA 360 © 2026</p>
-      <span>TECNOLOGÍA PARA CADA KILÓMETRO</span>
-    </footer>
-
+    <footer><p>RUTA 360 © 2026</p><span>TECNOLOGÍA PARA CADA KILÓMETRO</span></footer>
   </div>
 
-<!-- BIBLIOTECA SUPABASE -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-<!-- CONEXIÓN EN RUTA -->
-<script src="./supabase.js"></script>
-
-<!-- SISTEMA PRINCIPAL -->
-<script src="./app.js"></script>
-
-<!-- COMPROBACIÓN SUPABASE -->
-<script>
-window.addEventListener("load", async () => {
-  const resultado = document.createElement("div");
-
-  resultado.style.cssText =
-    "position:fixed;bottom:15px;left:10px;right:10px;padding:15px;background:#10243a;color:white;z-index:99999;border:1px solid #00e5ff;border-radius:12px;text-align:center;";
-
-  resultado.textContent = "COMPROBANDO SUPABASE...";
-  document.body.appendChild(resultado);
-
-  if (!window.RUTA360) {
-    resultado.textContent = "ERROR: SUPABASE.JS NO CARGÓ";
-    return;
-  }
-
-  const conectado = await window.RUTA360.comprobarConexion();
-
-  resultado.textContent = conectado
-    ? "SUPABASE: CLIENTE Y AUTENTICACIÓN RESPONDEN"
-    : "ERROR: REVISAR CONEXIÓN SUPABASE";
-});
-</script>
-
-<!-- SERVICE WORKER -->
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js")
-      .catch(error => console.error("Error Service Worker:", error));
-  });
-}
-</script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./supabase.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(err => console.error("Service Worker:", err));
+      });
+    }
+  </script>
 </body>
 </html>
