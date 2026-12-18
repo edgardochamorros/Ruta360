@@ -45,8 +45,23 @@ document.addEventListener("DOMContentLoaded", () => {
       <p>Conecta con otros conductores y organiza salidas en grupo.</p>
       <div class="info-tile"><strong>Grupos de ruta</strong><span>La creación de grupos y la invitación de participantes se implementarán en esta sección.</span></div>` },
     radio: { icon: "📡", title: "Radio de ruta", html: `
-      <p>Espacio destinado a la comunicación entre integrantes de un grupo.</p>
-      <div class="info-tile"><strong>Comunicación grupal</strong><span>La radio/VHF por internet requiere integrar un servicio de comunicación en tiempo real. No está activa todavía.</span></div>` },
+      <p>Comunicación de voz en tiempo real para coordinar viajes grupales. Funciona por internet; no reemplaza una radio VHF física ni las comunicaciones de emergencia.</p>
+      <section class="radio-console">
+        <div class="radio-console-top"><span class="radio-live-dot"></span><span id="radioStatus">RADIO DESCONECTADA</span><span class="radio-tech">EN RUTA · VOZ IP</span></div>
+        <div class="radio-room-create">
+          <label for="radioRoomCode">CÓDIGO DEL CANAL</label>
+          <div class="radio-code-row"><input id="radioRoomCode" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Ej. A7K9Q2"><button id="radioGenerate" class="secondary-button" type="button">GENERAR</button></div>
+          <div class="radio-actions"><button id="radioJoin" class="primary-button" type="button">CONECTAR / UNIRME</button><button id="radioLeave" class="radio-leave" type="button" disabled>DESCONECTAR</button></div>
+        </div>
+        <div class="radio-transmit">
+          <div><span class="radio-small-label">TRANSMISIÓN</span><strong id="radioMicState">MICRÓFONO EN SILENCIO</strong></div>
+          <button id="radioTalk" class="radio-talk" type="button" disabled>🎙️ PULSAR PARA HABLAR</button>
+          <p class="module-note">Activa el micrófono solo cuando vayas a transmitir. Usa auriculares para reducir el eco.</p>
+        </div>
+        <div class="radio-members"><h3>INTEGRANTES CONECTADOS <span id="radioMemberCount">0</span></h3><ul id="radioMemberList"><li>Conéctate a un canal para comenzar.</li></ul></div>
+        <p id="radioFeedback" class="module-note" role="status" aria-live="polite">Crea un canal o ingresa un código compartido.</p>
+      </section>
+      <div class="warning-panel"><strong>Importante para la seguridad</strong><span>Requiere internet, HTTPS y permiso de micrófono. La conexión puede fallar con redes restrictivas porque esta primera versión no incluye un servidor TURN. No la uses como único medio para pedir ayuda ni mientras conduces si distrae tu atención.</span></div>` },
     perfil: { icon: "👤", title: "Mi perfil de conductor", html: `
       <p>Administra tus datos personales y de contacto. Tu información queda privada en tu cuenta.</p>
       <form id="profileForm" class="data-form"><h3>DATOS DEL CONDUCTOR</h3><label for="profileName">Nombre completo</label><input id="profileName" maxlength="120"><label for="profilePhone">Teléfono</label><input id="profilePhone" type="tel" maxlength="30"><label for="profileCity">Ciudad o región</label><input id="profileCity" maxlength="100"><label for="profileEmergencyName">Contacto de emergencia</label><input id="profileEmergencyName" maxlength="120"><label for="profileEmergencyPhone">Teléfono del contacto</label><input id="profileEmergencyPhone" type="tel" maxlength="30"><button class="primary-button" type="submit">GUARDAR MI PERFIL</button><p id="profileFeedback" class="module-note" role="status"></p></form>` },
@@ -189,6 +204,219 @@ document.addEventListener("DOMContentLoaded", () => {
     form.addEventListener('submit',async ev=>{ev.preventDefault();const b=form.querySelector('button[type=submit]');b.disabled=true;feedback.textContent='Guardando ficha...';try{await writeDriverProfile({blood_type:$('bloodType').value,medical_severity:$('medicalSeverity').value,medical_conditions:$('medicalConditions').value.trim(),allergies:$('medicalAllergies').value.trim(),medications:$('medicalMedications').value.trim(),medical_notes:$('medicalNotes').value.trim(),allow_sos_sharing:$('medicalShare').checked});feedback.textContent='Ficha médica guardada de forma privada.';}catch(e){feedback.textContent='No se pudo guardar: '+e.message;}finally{b.disabled=false;}});
   }
 
+  // RADIO DE RUTA: señalización Supabase Realtime + audio WebRTC entre pares.
+  let radioState = null;
+  const RADIO_MAX_PEERS = 5;
+  function radioMessage(message) {
+    const el = $("radioFeedback");
+    if (el) el.textContent = message;
+  }
+  function radioSetStatus(message, connected = false) {
+    const el = $("radioStatus");
+    if (el) el.textContent = message;
+    const dot = document.querySelector(".radio-live-dot");
+    if (dot) dot.classList.toggle("is-live", connected);
+  }
+  function radioRenderMembers() {
+    if (!radioState) return;
+    const list = $("radioMemberList");
+    const count = $("radioMemberCount");
+    if (!list || !count) return;
+    const members = Object.values(radioState.channel.presenceState()).flat().filter(Boolean);
+    count.textContent = String(members.length);
+    list.innerHTML = members.map(member => {
+      const name = escapeTripText(member.name || "Conductor");
+      const mine = member.user_id === radioState.userId;
+      return '<li><span class="radio-member-dot"></span>' + name +
+        (mine ? ' <small>(TÚ)</small>' : '') + '</li>';
+    }).join("") || "<li>Esperando integrantes...</li>";
+  }
+  async function radioSendSignal(to, signal) {
+    if (!radioState?.channel) return;
+    await radioState.channel.send({ type: "broadcast", event: "signal", payload: {
+      from: radioState.userId, to, signal
+    }});
+  }
+  function radioCreatePeer(peerId) {
+    if (radioState.peers.has(peerId)) return radioState.peers.get(peerId);
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+    });
+    radioState.peers.set(peerId, pc);
+    radioState.stream.getTracks().forEach(track => pc.addTrack(track, radioState.stream));
+    pc.onicecandidate = event => {
+      if (event.candidate) radioSendSignal(peerId, { type: "candidate", candidate: event.candidate }).catch(() => {});
+    };
+    pc.ontrack = event => {
+      let audio = document.getElementById("radio-audio-" + peerId);
+      if (!audio) {
+        audio = document.createElement("audio");
+        audio.id = "radio-audio-" + peerId;
+        audio.autoplay = true;
+        audio.playsInline = true;
+        audio.hidden = true;
+        $("radioMemberList")?.appendChild(audio);
+      }
+      audio.srcObject = event.streams[0];
+      audio.play().catch(() => radioMessage("Toca la pantalla para habilitar el audio recibido."));
+    };
+    pc.onconnectionstatechange = () => {
+      if (["failed", "closed"].includes(pc.connectionState)) {
+        pc.close();
+        radioState?.peers.delete(peerId);
+        document.getElementById("radio-audio-" + peerId)?.remove();
+      }
+    };
+    return pc;
+  }
+  async function radioMakeOffer(peerId) {
+    if (!radioState || radioState.peers.has(peerId)) return;
+    const pc = radioCreatePeer(peerId);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await radioSendSignal(peerId, { type: "offer", description: pc.localDescription });
+  }
+  async function radioHandleSignal(payload) {
+    if (!radioState || payload.to !== radioState.userId || !payload.from) return;
+    const peerId = payload.from;
+    const signal = payload.signal;
+    try {
+      if (signal.type === "offer") {
+        const pc = radioCreatePeer(peerId);
+        await pc.setRemoteDescription(signal.description);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await radioSendSignal(peerId, { type: "answer", description: pc.localDescription });
+      } else if (signal.type === "answer") {
+        const pc = radioState.peers.get(peerId);
+        if (pc && pc.signalingState === "have-local-offer") await pc.setRemoteDescription(signal.description);
+      } else if (signal.type === "candidate") {
+        const pc = radioState.peers.get(peerId);
+        if (pc && pc.remoteDescription) await pc.addIceCandidate(signal.candidate);
+      }
+    } catch (error) {
+      console.warn("RUTA 360 radio signaling:", error);
+      radioMessage("No se pudo establecer el audio con un integrante. Comprueba la conexión.");
+    }
+  }
+  async function radioDisconnect(silent = false) {
+    if (!radioState) return;
+    const current = radioState;
+    radioState = null;
+    const talk = $("radioTalk");
+    if (talk) { talk.disabled = true; talk.classList.remove("is-transmitting"); talk.textContent = "🎙️ PULSAR PARA HABLAR"; }
+    const leave = $("radioLeave");
+    if (leave) leave.disabled = true;
+    const join = $("radioJoin");
+    if (join) join.disabled = false;
+    const code = $("radioRoomCode");
+    if (code) code.disabled = false;
+    const mic = $("radioMicState");
+    if (mic) mic.textContent = "MICRÓFONO EN SILENCIO";
+    current.stream?.getTracks().forEach(track => track.stop());
+    current.peers.forEach(pc => pc.close());
+    document.querySelectorAll('[id^="radio-audio-"]').forEach(el => el.remove());
+    try {
+      if (current.channel) await window.RUTA360.supabase.removeChannel(current.channel);
+    } catch (_) {}
+    radioSetStatus("RADIO DESCONECTADA", false);
+    radioRenderMembersSafe();
+    if (!silent) radioMessage("Te has desconectado del canal.");
+  }
+  function radioRenderMembersSafe() {
+    const list = $("radioMemberList");
+    const count = $("radioMemberCount");
+    if (list) list.innerHTML = "<li>Conéctate a un canal para comenzar.</li>";
+    if (count) count.textContent = "0";
+  }
+  async function radioConnect() {
+    if (radioState) return;
+    const codeInput = $("radioRoomCode");
+    const code = (codeInput?.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 6) { radioMessage("El código debe tener exactamente 6 letras o números."); return; }
+    if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
+      radioMessage("Este navegador no admite llamadas de voz WebRTC. Actualiza Chrome e inténtalo nuevamente."); return;
+    }
+    const join = $("radioJoin");
+    join.disabled = true;
+    radioMessage("Solicitando permiso para usar el micrófono...");
+    try {
+      const { data, error } = await window.RUTA360.supabase.auth.getUser();
+      if (error) throw error;
+      if (!data.user) throw new Error("Inicia sesión para utilizar la radio.");
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+        echoCancellation: true, noiseSuppression: true, autoGainControl: true
+      }, video: false });
+      stream.getAudioTracks().forEach(track => { track.enabled = false; });
+      const name = (data.user.user_metadata?.full_name || data.user.email?.split("@")[0] || "Conductor").slice(0, 32);
+      const channel = window.RUTA360.supabase.channel("ruta360-radio-" + code, {
+        config: { broadcast: { self: false }, presence: { key: data.user.id } }
+      });
+      radioState = { userId: data.user.id, name, code, stream, channel, peers: new Map() };
+      channel.on("broadcast", { event: "signal" }, ({ payload }) => radioHandleSignal(payload));
+      channel.on("presence", { event: "sync" }, async () => {
+        if (!radioState || radioState.channel !== channel) return;
+        radioRenderMembers();
+        const members = Object.values(channel.presenceState()).flat();
+        if (members.length > RADIO_MAX_PEERS + 1) {
+          radioMessage("Este canal alcanzó el límite de " + (RADIO_MAX_PEERS + 1) + " integrantes.");
+          return;
+        }
+        for (const member of members) {
+          if (member.user_id && member.user_id !== radioState.userId &&
+              radioState.userId.localeCompare(member.user_id) < 0) {
+            try { await radioMakeOffer(member.user_id); } catch (err) { console.warn(err); }
+          }
+        }
+      });
+      channel.subscribe(async status => {
+        if (!radioState || radioState.channel !== channel) return;
+        if (status === "SUBSCRIBED") {
+          await channel.track({ user_id: data.user.id, name, joined_at: new Date().toISOString() });
+          radioSetStatus("CONECTADO · CANAL " + code, true);
+          $("radioTalk").disabled = false;
+          $("radioLeave").disabled = false;
+          codeInput.disabled = true;
+          radioMessage("Conectado. Comparte el código " + code + " con tu grupo para que se una.");
+          radioRenderMembers();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          await radioDisconnect(true);
+          radioMessage("No se pudo conectar a Supabase Realtime. Revisa tu internet e inténtalo otra vez.");
+        }
+      });
+    } catch (error) {
+      await radioDisconnect(true);
+      join.disabled = false;
+      radioMessage(error.name === "NotAllowedError"
+        ? "Permiso de micrófono denegado. Autorízalo en los ajustes del navegador."
+        : (error.message || "No se pudo iniciar la radio."));
+    }
+  }
+  function initializeRadio() {
+    if ($("radioJoin")?.dataset.ready) return;
+    if (!$("radioJoin")) return;
+    $("radioJoin").dataset.ready = "1";
+    $("radioGenerate").addEventListener("click", () => {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const bytes = new Uint8Array(6);
+      crypto.getRandomValues(bytes);
+      $("radioRoomCode").value = Array.from(bytes, byte => chars[byte % chars.length]).join("");
+    });
+    $("radioJoin").addEventListener("click", radioConnect);
+    $("radioLeave").addEventListener("click", () => radioDisconnect());
+    $("radioTalk").addEventListener("click", () => {
+      if (!radioState) return;
+      const track = radioState.stream.getAudioTracks()[0];
+      if (!track) return;
+      track.enabled = !track.enabled;
+      const active = track.enabled;
+      $("radioTalk").classList.toggle("is-transmitting", active);
+      $("radioTalk").textContent = active ? "🔴 TRANSMITIENDO · SILENCIAR" : "🎙️ PULSAR PARA HABLAR";
+      $("radioMicState").textContent = active ? "MICRÓFONO ABIERTO" : "MICRÓFONO EN SILENCIO";
+      radioMessage(active ? "Estás transmitiendo tu voz al canal." : "Micrófono silenciado.");
+    });
+  }
+
   function showMessage(message, type = "") {
     authMessage.textContent = message;
     authMessage.className = `feedback ${type}`;
@@ -243,6 +471,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (key === "viajes") initializeTrips();
     if (key === "perfil") initializeProfile();
     if (key === "emergencia") initializeMedical();
+    if (key === "radio") initializeRadio();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
