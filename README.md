@@ -298,13 +298,18 @@ Proyecto de desarrollo independiente orientado al beneficio de los conductores d
 
 ---
 
-## RADIO DE RUTA — primera versión
+## RADIO DE RUTA — versión inicial mejorada
 
-El módulo de voz utiliza Supabase Realtime (señalización y presencia) y WebRTC (audio directo entre navegadores). No requiere una tabla adicional ni migraciones SQL: los canales son temporales y se identifican mediante un código de seis caracteres.
+El módulo utiliza Supabase Realtime para señalización/presencia y WebRTC para audio directo entre navegadores.
 
-- Los participantes deben iniciar sesión, permitir el micrófono y usar la app mediante HTTPS.
-- El audio se transmite entre pares; esta versión está pensada para grupos pequeños (hasta 6 integrantes).
-- El micrófono comienza silenciado y se activa con el botón de transmisión.
-- El código funciona como invitación: compártelo solo con las personas que quieras incorporar.
-- La conexión utiliza un servidor STUN público. Redes móviles, NAT estrictos o firewalls pueden requerir un servidor TURN para lograr conexión; TURN no está incluido en esta primera versión.
-- La radio depende de internet y no sustituye equipos VHF ni servicios oficiales de emergencia.
+- El botón PTT transmite mientras se mantiene presionado y silencia al soltar, cancelar el toque, cambiar de aplicación o perder el foco.
+- El micrófono comienza silenciado.
+- Se encolan candidatos ICE que llegan antes de la descripción remota, para reducir fallos de negociación.
+- Se muestra aviso cuando el navegador pierde internet o el canal se cierra. La recuperación completa puede requerir salir y volver a entrar.
+- Está pensado para grupos pequeños (hasta 6 participantes), pero ese límite se informa y no constituye un control de acceso estricto.
+- Requiere sesión, HTTPS, permiso de micrófono e internet.
+- La conexión usa un servidor STUN público. No incluye TURN: algunas redes móviles, NAT o firewalls impedirán conectar audio hasta integrar un relay TURN.
+- El código de seis caracteres sirve para encontrar el canal, pero **no es una contraseña ni una garantía de privacidad**. No compartas información sensible en esta versión.
+- La radio depende de internet y no sustituye equipos VHF ni servicios oficiales de emergencia. No debe usarse como único medio para pedir ayuda ni manipularse mientras se conduce.
+
+La comunicación todavía necesita pruebas entre dos o más teléfonos reales antes de considerarse operativa.
