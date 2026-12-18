@@ -236,8 +236,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
   async function readDriverProfile() {
-    const {data,error}=await window.RUTA360.supabase.from('driver_profiles').select('*').maybeSingle();
-    if(error) throw error; return data||{};
+    const { data: authData, error: authError } = await window.RUTA360.supabase.auth.getUser();
+    if (authError) throw authError;
+    if (!authData.user) throw new Error("Sesión no activa. Vuelve a iniciar sesión.");
+    const { data, error } = await window.RUTA360.supabase
+      .from("driver_profiles")
+      .select("*")
+      .eq("user_id", authData.user.id)
+      .maybeSingle();
+    if (error) {
+      if (error.code === "42P01" || error.code === "PGRST205") {
+        throw new Error("Falta crear la tabla driver_profiles en Supabase. Ejecuta el archivo supabase/driver_profiles.sql del repositorio.");
+      }
+      throw error;
+    }
+    return data || {};
   }
   async function writeDriverProfile(values) {
     const {data,error}=await window.RUTA360.supabase.auth.getUser();
