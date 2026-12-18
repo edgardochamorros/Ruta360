@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
     const vapidSubject = Deno.env.get("VAPID_SUBJECT");
     if (!url || !anon || !serviceKey || !vapidPublic || !vapidPrivate || !vapidSubject)
       throw new Error("Faltan secretos de configuración para notificaciones push.");
-    const authHeader = req.headers.get("Authorization") || "", token = authHeader.replace(/^Bearer\\s+/i, "");
+    const authHeader = req.headers.get("Authorization") || "", token = authHeader.replace(/^Bearer\s+/i, "");
     if (!token) return new Response(JSON.stringify({ error: "No autorizado" }), { status: 401, headers: { ...cors, "Content-Type": "application/json" } });
     const userClient = createClient(url, anon, { global: { headers: { Authorization: authHeader } } });
     const { data: userData, error: userError } = await userClient.auth.getUser(token);
