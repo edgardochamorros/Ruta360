@@ -130,6 +130,30 @@
     if("speechSynthesis"in window)window.speechSynthesis.cancel();
     setStatus("Viaje detenido. El seguimiento GPS está apagado.");
   }
+  let pendingSavedTrip = null;
+  async function loadSavedTrip(trip) {
+    if (!trip) return;
+    const form=$("tripForm");
+    if (!form || !$("trip360Panel")) { pendingSavedTrip=trip; return; }
+    $("tripName").value=trip.route_name||"";
+    $("tripOrigin").value=trip.origin||"";
+    $("tripDestination").value=trip.destination||"";
+    $("tripDate").value=trip.departure_date||"";
+    $("tripNotes").value=trip.notes||"";
+    routeCoords=[];routeSteps=[];nextStep=0;
+    if(routeLayer){routeLayer.remove();routeLayer=null;}
+    $("trip360Distance").textContent="—";
+    $("trip360Duration").textContent="—";
+    $("trip360Start").disabled=true;
+    $("trip360Guidance").textContent="Viaje guardado cargado. Calcula la ruta y revisa la lista de seguridad antes de iniciar.";
+    setStatus("Viaje seleccionado: "+(trip.route_name||"recorrido guardado")+". Calcula la ruta para preparar la navegación.");
+    form.scrollIntoView({behavior:"smooth",block:"start"});
+    const panel=$("trip360Panel");
+    panel.scrollIntoView({behavior:"smooth",block:"center"});
+    await calculateRoute();
+  }
+  window.RUTA360TripMode = { loadSavedTrip };
+
   function mount() {
     const form=$("tripForm");if(!form||$("trip360Panel"))return;
     const panel=document.createElement("section");panel.id="trip360Panel";panel.className="trip360-panel";
@@ -150,6 +174,7 @@
     $("trip360Recenter").addEventListener("click",()=>{if(map&&lastPosition)map.setView(lastPosition,16);else say("Todavía no hay una posición GPS.");});
     window.addEventListener("pagehide",stopTrip);
     document.querySelectorAll("[data-trip-check]").forEach(c=>c.addEventListener("change",()=>{const all=[...document.querySelectorAll("[data-trip-check]")];$("trip360Start").disabled=!all.length||!all.every(x=>x.checked)||!routeCoords.length;}));
+    if(pendingSavedTrip){const saved=pendingSavedTrip;pendingSavedTrip=null;loadSavedTrip(saved);}
   }
   const observer=new MutationObserver(mount);
   document.addEventListener("DOMContentLoaded",()=>{const target=$("moduleContent")||document.body;observer.observe(target,{childList:true,subtree:true});mount();});
