@@ -280,3 +280,13 @@ button:disabled { opacity:.6; cursor:wait; }
 .maintenance-alert strong{color:#ffd18a;font-size:10px;letter-spacing:1px}
 .maintenance-alert span{color:#ffe6bf;font-size:12px}
 .vehicle-maintenance-card .vehicle-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}
+
+
+/* RUTA 360 · MANTENIMIENTO LIBRE */
+.free-maintenance-panel{margin-top:18px;padding:16px;border:1px solid rgba(75,196,255,.3);border-radius:16px;background:linear-gradient(145deg,rgba(10,30,50,.86),rgba(4,15,29,.92))}
+.free-maintenance-heading{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.free-maintenance-icon{display:grid;place-items:center;flex:none;width:42px;height:42px;border:1px solid rgba(57,229,237,.28);border-radius:12px;background:rgba(57,229,237,.1);font-size:22px}
+.free-maintenance-heading h3{margin:0;color:#8feaff;font-size:12px;letter-spacing:1.2px}
+.free-maintenance-heading p{margin:5px 0 0;color:#9bb5c7;font-size:11px;line-height:1.5}
+.free-maintenance-form{margin:12px 0 0!important;border-color:rgba(75,196,255,.2)!important}
+.free-maintenance-form button{width:100%}
