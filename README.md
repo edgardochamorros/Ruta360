@@ -294,3 +294,17 @@ RUTA 360
 EN RUTA — TECNOLOGÍA PARA CADA KILÓMETRO.
 
 Proyecto de desarrollo independiente orientado al beneficio de los conductores de Chile.
+
+
+---
+
+## RADIO DE RUTA — primera versión
+
+El módulo de voz utiliza Supabase Realtime (señalización y presencia) y WebRTC (audio directo entre navegadores). No requiere una tabla adicional ni migraciones SQL: los canales son temporales y se identifican mediante un código de seis caracteres.
+
+- Los participantes deben iniciar sesión, permitir el micrófono y usar la app mediante HTTPS.
+- El audio se transmite entre pares; esta versión está pensada para grupos pequeños (hasta 6 integrantes).
+- El micrófono comienza silenciado y se activa con el botón de transmisión.
+- El código funciona como invitación: compártelo solo con las personas que quieras incorporar.
+- La conexión utiliza un servidor STUN público. Redes móviles, NAT estrictos o firewalls pueden requerir un servidor TURN para lograr conexión; TURN no está incluido en esta primera versión.
+- La radio depende de internet y no sustituye equipos VHF ni servicios oficiales de emergencia.
