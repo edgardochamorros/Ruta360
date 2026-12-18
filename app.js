@@ -68,12 +68,36 @@ document.addEventListener("DOMContentLoaded", () => {
     emergencia: { icon: "🩺", title: "Mi perfil SOS y salud", html: `
       <div class="warning-panel"><strong>Ficha médica privada</strong><span>Solo tú puedes consultar y modificar estos datos desde tu cuenta. No se comparten automáticamente con otros conductores.</span></div><p>Registra voluntariamente información que podría ayudar en una emergencia.</p>
       <form id="medicalForm" class="data-form"><h3>FICHA MÉDICA DE EMERGENCIA</h3><label for="bloodType">Grupo sanguíneo</label><select id="bloodType"><option value="">No informado</option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>No lo sé</option></select><label for="medicalSeverity">Prioridad médica</label><select id="medicalSeverity"><option value="none">Sin prioridad indicada</option><option value="low">Verde · Antecedente relevante</option><option value="medium">Amarillo · Requiere atención</option><option value="high">Rojo · Condición crítica</option></select><label for="medicalConditions">Enfermedades o condiciones</label><textarea id="medicalConditions" rows="3" maxlength="2000" placeholder="Ej. diabetes, epilepsia, hipertensión, problemas cardíacos..."></textarea><label for="medicalAllergies">Alergias</label><textarea id="medicalAllergies" rows="2" maxlength="1500"></textarea><label for="medicalMedications">Medicamentos importantes</label><textarea id="medicalMedications" rows="2" maxlength="1500"></textarea><label for="medicalNotes">Otra información importante</label><textarea id="medicalNotes" rows="3" maxlength="2000"></textarea><label class="check-row"><input id="medicalShare" type="checkbox"> Autorizo compartir estos datos en una futura función SOS.</label><button class="primary-button" type="submit">GUARDAR FICHA MÉDICA</button><p id="medicalFeedback" class="module-note" role="status"></p></form><p class="module-note">Esta ficha no realiza diagnósticos. El SOS todavía no envía alertas ni comparte ubicación.</p>` },
-    asistencia: { icon: "🛠️", title: "Asistencia", html: `
-      <p>Acceso a información útil cuando tengas un inconveniente en carretera.</p>
-      <div class="module-grid">
-        <article class="info-tile"><strong>Asistencia mecánica</strong><span>Directorio de ayuda y servicios.</span></article>
-        <article class="info-tile"><strong>Emergencia</strong><span>Ten a mano los números oficiales de asistencia de tu ubicación.</span></article>
-      </div>` },
+    asistencia: { icon: "🛠️", title: "Asistencia en ruta", html: `
+      <p>Encuentra ayuda para tu vehículo y accede rápidamente a los teléfonos oficiales de emergencia en Chile.</p>
+      <section class="assist-panel">
+        <div class="assist-heading"><span>🧰</span><div><strong>ASISTENCIA MECÁNICA</strong><small>Talleres y servicios cerca de tu ubicación</small></div></div>
+        <p id="assistLocationStatus" class="module-note">Puedes buscar por categoría usando tu ubicación actual o explorar el mapa manualmente.</p>
+        <button id="assistUseLocation" class="primary-button" type="button">📍 USAR MI UBICACIÓN</button>
+        <div class="assist-grid">
+          <a class="assist-link" data-map="taller mecánico" href="https://www.google.com/maps/search/?api=1&query=taller+mecanico" target="_blank" rel="noopener">🔧 Taller mecánico</a>
+          <a class="assist-link" data-map="vulcanización" href="https://www.google.com/maps/search/?api=1&query=vulcanizacion" target="_blank" rel="noopener">🛞 Vulcanización</a>
+          <a class="assist-link" data-map="grúa" href="https://www.google.com/maps/search/?api=1&query=grua+asistencia+vehicular" target="_blank" rel="noopener">🚛 Grúas</a>
+          <a class="assist-link" data-map="baterías automotrices" href="https://www.google.com/maps/search/?api=1&query=baterias+automotrices" target="_blank" rel="noopener">🔋 Baterías</a>
+          <a class="assist-link" data-map="repuestos de motocicleta" href="https://www.google.com/maps/search/?api=1&query=repuestos+motocicleta" target="_blank" rel="noopener">🏍️ Repuestos moto</a>
+          <a class="assist-link" data-map="estaciones de servicio" href="https://www.google.com/maps/search/?api=1&query=estaciones+de+servicio" target="_blank" rel="noopener">⛽ Combustible</a>
+        </div>
+      </section>
+      <section class="assist-panel assist-emergency">
+        <div class="assist-heading"><span>🆘</span><div><strong>EMERGENCIAS EN CHILE</strong><small>Teléfonos oficiales · toca para llamar</small></div></div>
+        <div class="assist-number-grid">
+          <a href="tel:131"><strong>131</strong><span>SAMU · Ambulancia</span></a>
+          <a href="tel:132"><strong>132</strong><span>Bomberos</span></a>
+          <a href="tel:133"><strong>133</strong><span>Carabineros</span></a>
+          <a href="tel:134"><strong>134</strong><span>PDI</span></a>
+          <a href="tel:130"><strong>130</strong><span>CONAF · Incendios forestales</span></a>
+          <a href="tel:136"><strong>136</strong><span>Socorro Andino</span></a>
+          <a href="tel:137"><strong>137</strong><span>Emergencia marítima</span></a>
+          <a href="tel:138"><strong>138</strong><span>Rescate aéreo</span></a>
+        </div>
+        <p class="module-note">Si existe peligro inmediato para la vida, llama al servicio correspondiente. La disponibilidad de cada número puede variar según cobertura y zona.</p>
+      </section>
+      <p class="module-note">La ubicación se solicita solo cuando tocas “Usar mi ubicación”. RUTA 360 abre los resultados en Google Maps; no verifica disponibilidad ni calidad de los proveedores.</p>` },
     lugares: { icon: "📍", title: "Lugares seguros", html: `
       <p>Sección destinada a encontrar paradas y servicios durante el trayecto.</p>
       <div class="info-tile"><strong>Paradas y servicios</strong><span>La búsqueda de estaciones, talleres, centros de salud y zonas de descanso se integrará aquí.</span></div>` },
@@ -81,6 +105,36 @@ document.addEventListener("DOMContentLoaded", () => {
       <p>Consulta y comparte alertas relevantes para otros conductores.</p>
       <div class="info-tile"><strong>Alertas en carretera</strong><span>La publicación, consulta y eliminación de reportes todavía requiere conectar este módulo con la base de datos.</span></div>` }
   };
+
+  function initializeAssistance() {
+    const button = $("assistUseLocation");
+    if (!button || button.dataset.ready) return;
+    button.dataset.ready = "1";
+    const status = $("assistLocationStatus");
+    button.addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        status.textContent = "Este navegador no permite obtener la ubicación. Puedes abrir las categorías y buscar manualmente.";
+        return;
+      }
+      button.disabled = true;
+      status.textContent = "Solicitando permiso de ubicación...";
+      navigator.geolocation.getCurrentPosition(position => {
+        const { latitude, longitude } = position.coords;
+        document.querySelectorAll("[data-map]").forEach(link => {
+          const query = encodeURIComponent(link.dataset.map);
+          link.href = "https://www.google.com/maps/search/?api=1&query=" + query + "&query_place_id=&center=" + latitude + "," + longitude;
+        });
+        status.textContent = "Ubicación obtenida. Abre una categoría para ver resultados cercanos en Google Maps.";
+        button.textContent = "✓ UBICACIÓN LISTA";
+        button.disabled = false;
+      }, error => {
+        status.textContent = error.code === 1
+          ? "No autorizaste la ubicación. Puedes buscar manualmente en el mapa."
+          : "No se pudo obtener la ubicación. Comprueba el GPS e inténtalo otra vez o busca manualmente.";
+        button.disabled = false;
+      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+    });
+  }
 
   function escapeTripText(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -548,6 +602,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (key === "perfil") initializeProfile();
     if (key === "emergencia") initializeMedical();
     if (key === "radio") initializeRadio();
+    if (key === "asistencia") initializeAssistance();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
