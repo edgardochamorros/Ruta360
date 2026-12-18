@@ -499,7 +499,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const {data,error}=await window.RUTA360.supabase.from('emergency_contacts').select('id,name,relationship,phone,email').order('created_at',{ascending:true});
       if(error)throw error;
       contactsList.replaceChildren();
-      if(!data?.length){const empty=document.createElement('p');empty.className='module-note';empty.textContent='Todavía no agregas contactos de emergencia.';contactsList.append(empty);return;}
+      const addButton=contactsForm?.querySelector('button[type=submit]');
+      const remaining=Math.max(0,3-(data?.length||0));
+      if(addButton){addButton.disabled=remaining===0;addButton.textContent=remaining===0?'LÍMITE DE 3 CONTACTOS ALCANZADO':'AGREGAR CONTACTO ('+remaining+' DISPONIBLES)';}
+      if(!data?.length){const empty=document.createElement('p');empty.className='module-note';empty.textContent='Todavía no agregas contactos de emergencia. Puedes registrar hasta 3.';contactsList.append(empty);return;}
+      const count=document.createElement('p');count.className='module-note';count.textContent=(data.length)+' de 3 contactos de emergencia registrados.';contactsList.append(count);
       data.forEach(contact=>{
         const card=document.createElement('article');card.className='info-tile';
         const title=document.createElement('strong');title.textContent=contact.name+(contact.relationship?' · '+contact.relationship:'');card.append(title);
@@ -517,6 +521,11 @@ document.addEventListener("DOMContentLoaded", () => {
           const name=$('sosContactName').value.trim(),phone=$('sosContactPhone').value.trim(),email=$('sosContactEmail').value.trim();
           if(!phone&&!email)throw new Error('Agrega al menos un teléfono o un correo.');
           const {data:authData,error:authError}=await window.RUTA360.supabase.auth.getUser();if(authError)throw authError;if(!authData.user)throw new Error('Tu sesión no está activa.');
+          const {data:existing,error:countError}=await window.RUTA360.supabase.from('emergency_contacts').select('id').eq('user_id',authData.user.id);
+          if(countError)throw countError;
+          if((existing||[]).length>=3)throw new Error('Ya tienes 3 contactos registrados. Elimina uno si necesitas reemplazarlo.');
+          const consent=$('sosContactConsent');
+          if(!consent?.checked)throw new Error('Confirma que la persona autorizó recibir avisos SOS.');
           const {error}=await window.RUTA360.supabase.from('emergency_contacts').insert({user_id:authData.user.id,name,relationship:$('sosContactRelation').value.trim(),phone,email,consent_confirmed:true});
           if(error)throw error;contactsForm.reset();contactsFeedback.textContent='Contacto guardado. Podrá recibir tu alerta SOS por WhatsApp si tiene un número válido.';await loadSosContacts();
         }catch(e){contactsFeedback.textContent='No se pudo guardar: '+e.message;}finally{button.disabled=false;}
