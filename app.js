@@ -126,7 +126,7 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="warning-panel"><strong>Ficha médica privada</strong><span>Solo tú puedes consultar y modificar estos datos desde tu cuenta. No se comparten automáticamente con otros conductores.</span></div><p>Registra voluntariamente información que podría ayudar en una emergencia.</p>
       <section class="sos-action-panel">
         <strong>ASISTENCIA SOS</strong>
-        <p>Al activar SOS, RUTA 360 solicitará tu GPS, guardará un registro privado y preparará mensajes de WhatsApp y SMS para tus contactos de seguridad. Tú confirmarás cada envío.</p>
+        <p>Al activar SOS, RUTA 360 solicitará tu GPS, guardará un registro privado e intentará enviar una notificación push a los contactos que tengan su cuenta y dispositivo registrados. También podrás avisar manualmente por WhatsApp.</p>
         <button id="sendSosButton" class="sos-button" type="button">🆘 ACTIVAR SOS Y COMPARTIR UBICACIÓN</button>
         <p id="sosStatus" class="module-note" role="status" aria-live="polite">SOS sin activar.</p>
         <div id="sosShareTargets" class="sos-share-targets" aria-live="polite"></div>
@@ -145,7 +145,7 @@ document.addEventListener("DOMContentLoaded", () => {
         </form>
         <div id="sosContactsList" aria-live="polite"><p class="module-note">Cargando contactos...</p></div>
       </section>
-      <form id="medicalForm" class="data-form"><h3>FICHA MÉDICA DE EMERGENCIA</h3><label for="bloodType">Grupo sanguíneo</label><select id="bloodType"><option value="">No informado</option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>No lo sé</option></select><label for="medicalSeverity">Prioridad médica</label><select id="medicalSeverity"><option value="none">Sin prioridad indicada</option><option value="low">Verde · Antecedente relevante</option><option value="medium">Amarillo · Requiere atención</option><option value="high">Rojo · Condición crítica</option></select><label for="medicalConditions">Enfermedades o condiciones</label><textarea id="medicalConditions" rows="3" maxlength="2000" placeholder="Ej. diabetes, epilepsia, hipertensión, problemas cardíacos..."></textarea><label for="medicalAllergies">Alergias</label><textarea id="medicalAllergies" rows="2" maxlength="1500"></textarea><label for="medicalMedications">Medicamentos importantes</label><textarea id="medicalMedications" rows="2" maxlength="1500"></textarea><label for="medicalNotes">Otra información importante</label><textarea id="medicalNotes" rows="3" maxlength="2000"></textarea><label class="check-row"><input id="medicalShare" type="checkbox"> Autorizo incluir estos datos médicos en los avisos SOS enviados a mis contactos.</label><button class="primary-button" type="submit">GUARDAR FICHA MÉDICA</button><p id="medicalFeedback" class="module-note" role="status"></p></form><p class="module-note">Esta ficha no realiza diagnósticos ni sustituye atención profesional. RUTA 360 no envía mensajes automáticamente ni cobra por prepararlos. Abre WhatsApp o SMS y confirma cada envío; el costo del SMS depende de tu plan y operador.</p>` },
+      <form id="medicalForm" class="data-form"><h3>FICHA MÉDICA DE EMERGENCIA</h3><label for="bloodType">Grupo sanguíneo</label><select id="bloodType"><option value="">No informado</option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>No lo sé</option></select><label for="medicalSeverity">Prioridad médica</label><select id="medicalSeverity"><option value="none">Sin prioridad indicada</option><option value="low">Verde · Antecedente relevante</option><option value="medium">Amarillo · Requiere atención</option><option value="high">Rojo · Condición crítica</option></select><label for="medicalConditions">Enfermedades o condiciones</label><textarea id="medicalConditions" rows="3" maxlength="2000" placeholder="Ej. diabetes, epilepsia, hipertensión, problemas cardíacos..."></textarea><label for="medicalAllergies">Alergias</label><textarea id="medicalAllergies" rows="2" maxlength="1500"></textarea><label for="medicalMedications">Medicamentos importantes</label><textarea id="medicalMedications" rows="2" maxlength="1500"></textarea><label for="medicalNotes">Otra información importante</label><textarea id="medicalNotes" rows="3" maxlength="2000"></textarea><label class="check-row"><input id="medicalShare" type="checkbox"> Autorizo incluir estos datos médicos en los avisos SOS enviados a mis contactos.</label><button class="primary-button" type="submit">GUARDAR FICHA MÉDICA</button><p id="medicalFeedback" class="module-note" role="status"></p></form><p class="module-note">Esta ficha no realiza diagnósticos ni sustituye atención profesional. Las notificaciones push dependen del permiso, la conexión y una suscripción activa en el dispositivo del contacto. WhatsApp se abre para que confirmes el envío.</p>` },
     asistencia: { icon: "🛠️", title: "Asistencia en ruta", html: `
       <p>Encuentra ayuda para tu vehículo y accede rápidamente a los teléfonos oficiales de emergencia en Chile.</p>
       <section class="assist-panel">
@@ -555,17 +555,12 @@ document.addEventListener("DOMContentLoaded", () => {
           const consent=$('sosContactConsent');
           if(!consent?.checked)throw new Error('Confirma que la persona autorizó recibir avisos SOS.');
           const {error}=await window.RUTA360.supabase.from('emergency_contacts').insert({user_id:authData.user.id,name,relationship:$('sosContactRelation').value.trim(),phone,email,consent_confirmed:true});
-          if(error)throw error;contactsForm.reset();contactsFeedback.textContent='Contacto guardado. Podrá recibir tu alerta SOS por WhatsApp si tiene un número válido.';await loadSosContacts();
+          if(error)throw error;contactsForm.reset();contactsFeedback.textContent='Contacto guardado. Recibirá push si su correo coincide con su cuenta RUTA 360 y activó notificaciones; también podrás avisarle por WhatsApp.';await loadSosContacts();
         }catch(e){contactsFeedback.textContent='No se pudo guardar: '+e.message;}finally{button.disabled=sosContactsCount>=3;}
       });
     }
     const sosButton=$('sendSosButton'),sosStatus=$('sosStatus'),sosShareTargets=$('sosShareTargets');
     sosButton?.addEventListener('click',async()=>{
-      // Solicitar permiso mientras el clic del usuario sigue activo.
-      let sosNotificationPermission=Promise.resolve('denied');
-      if('Notification' in window){
-        sosNotificationPermission=Notification.permission==='default'?Notification.requestPermission():Promise.resolve(Notification.permission);
-      }
       if(!navigator.geolocation){sosStatus.textContent='Este navegador no permite obtener GPS. Llama directamente a emergencias.';return;}
       sosButton.disabled=true;sosStatus.textContent='Solicitando ubicación GPS...';
       try{
@@ -577,22 +572,6 @@ document.addEventListener("DOMContentLoaded", () => {
         const mapsUrl='https://maps.google.com/?q='+lat+','+lon;
         const {data:eventRow,error:insertError}=await window.RUTA360.supabase.from('emergency_events').insert({user_id:auth.data.user.id,latitude:lat,longitude:lon,accuracy_m:Math.round(accuracy),event_type:'sos'}).select('id').single();
         if(insertError)throw insertError;
-        // Aviso local de alta prioridad: aparece fuera de RUTA 360 si el sistema lo permite.
-        try{
-          const permission=await sosNotificationPermission;
-          if(permission==='granted' && 'serviceWorker' in navigator){
-            const registration=await navigator.serviceWorker.ready;
-            await registration.showNotification('🆘 RUTA 360 · EMERGENCIA SOS',{
-              body:'Emergencia activada. Pincha aquí para ver la ficha médica.',
-              icon:'./icon-192.png',badge:'./icon-192.png',color:'#dc2626',
-              tag:'ruta360-emergency-sos',renotify:true,requireInteraction:true,
-              vibrate:[300,120,300,120,600],
-              data:{url:new URL('/?sosFicha=1',window.location.origin).href}
-            });
-          }else if(permission!=='granted'){
-            console.info('RUTA 360: permiso de notificaciones no concedido.');
-          }
-        }catch(notificationError){console.warn('No se pudo mostrar la notificación SOS:',notificationError);}
         let profile={};let contacts=[];
         try{profile=await readDriverProfile();}catch(_){}
         try{const result=await window.RUTA360.supabase.from('emergency_contacts').select('name,relationship,phone,email').eq('consent_confirmed',true);if(result.error)throw result.error;contacts=result.data||[];}catch(contactError){console.warn('RUTA 360 contactos SOS:',contactError);}
@@ -614,12 +593,7 @@ document.addEventListener("DOMContentLoaded", () => {
           return phoneDigits.length>=10&&phoneDigits.length<=15;
         });
         if(contacts.length){
-          const smsContacts=contacts.filter(c=>{
-            if(!c.phone||!/^[+0-9\s().-]{8,30}$/.test(c.phone))return false;
-            const digits=c.phone.replace(/\D/g,'');
-            return digits.length>=8&&digits.length<=15;
-          });
-          const whatsappHeading=document.createElement('h3');whatsappHeading.textContent='🟢 ENVIAR POR WHATSAPP';sosShareTargets?.append(whatsappHeading);
+          const whatsappHeading=document.createElement('h3');whatsappHeading.textContent='🟢 AVISAR POR WHATSAPP';sosShareTargets?.append(whatsappHeading);
           whatsappContacts.forEach(contact=>{
             const digits=contact.phone.replace(/\D/g,'');
             const link=document.createElement('a');
@@ -629,29 +603,19 @@ document.addEventListener("DOMContentLoaded", () => {
             link.textContent='WhatsApp · '+contact.name;
             sosShareTargets?.append(link);
           });
-          const smsHeading=document.createElement('h3');smsHeading.textContent='✉️ ENVIAR MENSAJE DE TEXTO (SMS)';sosShareTargets?.append(smsHeading);
-          smsContacts.forEach(contact=>{
-            const number=contact.phone.replace(/[^+0-9]/g,'');
-            const link=document.createElement('a');
-            link.className='assist-link sos-sms-link';
-            const smsSeparator=/iPhone|iPad|iPod/i.test(navigator.userAgent)?'&':'?';
-            link.href='sms:'+number+smsSeparator+'body='+encodeURIComponent(message);
-            link.textContent='SMS · '+contact.name;
-            sosShareTargets?.append(link);
-          });
-          const note=document.createElement('p');note.className='module-note';note.textContent='WhatsApp y SMS se preparan sin costo de RUTA 360. Tu teléfono abrirá la aplicación correspondiente y tú debes pulsar Enviar. El SMS puede consumir mensajes incluidos en tu plan o tener el costo que cobre tu operador.';sosShareTargets?.append(note);
-          sosStatus.textContent='SOS registrado. '+whatsappContacts.length+' WhatsApp y '+smsContacts.length+' SMS preparados. Elige cómo avisar a cada contacto.';
+          const note=document.createElement('p');note.className='module-note';note.textContent='WhatsApp se abrirá con el mensaje preparado. Revisa la información y pulsa Enviar. La alerta push se intenta enviar por separado a los contactos con RUTA 360 y notificaciones activadas.';sosShareTargets?.append(note);
+          sosStatus.textContent='SOS registrado. '+whatsappContacts.length+' contacto(s) disponible(s) para WhatsApp. Enviando aviso push a los dispositivos autorizados...';
         }else{
-          sosStatus.textContent='SOS registrado, pero no hay contactos con teléfonos válidos. Actualiza tus contactos de seguridad.';
-          if(sosShareTargets){const note=document.createElement('p');note.className='module-note';note.textContent='Agrega teléfonos con código de país, por ejemplo +56912345678.';sosShareTargets.append(note);}
+          sosStatus.textContent='SOS registrado. No hay teléfonos válidos para WhatsApp; se intentará la notificación push a las cuentas vinculadas.';
+          if(sosShareTargets){const note=document.createElement('p');note.className='module-note';note.textContent='Agrega un teléfono con código de país para habilitar el aviso manual por WhatsApp. Para recibir push, el contacto debe registrar su cuenta RUTA 360 con el mismo correo que guardaste aquí.';sosShareTargets.append(note);}
         }
         try {
           const { data: pushData, error: pushError } = await window.RUTA360.supabase.functions.invoke('notify-sos', { body: { event_id: eventRow.id } });
           if (pushError) throw pushError;
           const sent = Number(pushData?.sent || 0);
           sosStatus.textContent += sent > 0
-            ? ' Notificación push enviada a '+sent+' dispositivo(s) de contacto.'
-            : ' Ningún contacto tiene notificaciones push activadas todavía.';
+            ? ' Notificación push enviada a '+sent+' dispositivo(s) de tus contactos registrados.'
+            : ' No hay dispositivos de tus contactos con notificaciones push activadas.';
         } catch (pushError) {
           console.warn('RUTA 360: no se pudo enviar la notificación push:', pushError);
           sosStatus.textContent += ' Aviso push no disponible; revisa la configuración.';
