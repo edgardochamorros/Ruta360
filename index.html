@@ -159,18 +159,23 @@
 
   </div>
 
-  <script src="./app.js"></script>
+  <!-- BIBLIOTECA SUPABASE -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js")
-          .catch(error => {
-            console.error("Error Service Worker:", error);
-          });
-      });
-    }
-  </script>
+<!-- CONEXIÓN EN RUTA -->
+<script src="./supabase.js"></script>
 
-</body>
-</html>
+<!-- SISTEMA PRINCIPAL -->
+<script src="./app.js"></script>
+
+<!-- SERVICE WORKER -->
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js")
+        .catch(error => {
+          console.error("Error Service Worker:", error);
+        });
+    });
+  }
+</script>
