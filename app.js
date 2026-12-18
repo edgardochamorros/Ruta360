@@ -130,6 +130,20 @@ document.addEventListener("DOMContentLoaded", () => {
         <button id="sendSosButton" class="sos-button" type="button">🆘 ACTIVAR SOS Y COMPARTIR UBICACIÓN</button>
         <p id="sosStatus" class="module-note" role="status" aria-live="polite">SOS sin activar.</p>
       </section>
+      <section class="data-form" aria-labelledby="sosContactsTitle">
+        <h3 id="sosContactsTitle">CONTACTOS DE EMERGENCIA</h3>
+        <p>Agrega personas que hayan aceptado recibir avisos si activas SOS. Sus datos quedan privados en tu cuenta.</p>
+        <form id="sosContactForm">
+          <label for="sosContactName">Nombre</label><input id="sosContactName" maxlength="120" required placeholder="Nombre de la persona">
+          <label for="sosContactRelation">Relación</label><input id="sosContactRelation" maxlength="60" placeholder="Ej. Pareja, familiar, amistad">
+          <label for="sosContactPhone">Teléfono con código de país</label><input id="sosContactPhone" type="tel" maxlength="30" placeholder="+56912345678">
+          <label for="sosContactEmail">Correo electrónico</label><input id="sosContactEmail" type="email" maxlength="254" placeholder="persona@correo.cl">
+          <label class="check-row"><input id="sosContactConsent" type="checkbox" required> Confirmo que esta persona autorizó recibir avisos SOS en estos datos.</label>
+          <button class="primary-button" type="submit">AGREGAR CONTACTO</button>
+          <p id="sosContactsFeedback" class="module-note" role="status" aria-live="polite"></p>
+        </form>
+        <div id="sosContactsList" aria-live="polite"><p class="module-note">Cargando contactos...</p></div>
+      </section>
       <form id="medicalForm" class="data-form"><h3>FICHA MÉDICA DE EMERGENCIA</h3><label for="bloodType">Grupo sanguíneo</label><select id="bloodType"><option value="">No informado</option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>No lo sé</option></select><label for="medicalSeverity">Prioridad médica</label><select id="medicalSeverity"><option value="none">Sin prioridad indicada</option><option value="low">Verde · Antecedente relevante</option><option value="medium">Amarillo · Requiere atención</option><option value="high">Rojo · Condición crítica</option></select><label for="medicalConditions">Enfermedades o condiciones</label><textarea id="medicalConditions" rows="3" maxlength="2000" placeholder="Ej. diabetes, epilepsia, hipertensión, problemas cardíacos..."></textarea><label for="medicalAllergies">Alergias</label><textarea id="medicalAllergies" rows="2" maxlength="1500"></textarea><label for="medicalMedications">Medicamentos importantes</label><textarea id="medicalMedications" rows="2" maxlength="1500"></textarea><label for="medicalNotes">Otra información importante</label><textarea id="medicalNotes" rows="3" maxlength="2000"></textarea><label class="check-row"><input id="medicalShare" type="checkbox"> Autorizo compartir estos datos en una futura función SOS.</label><button class="primary-button" type="submit">GUARDAR FICHA MÉDICA</button><p id="medicalFeedback" class="module-note" role="status"></p></form><p class="module-note">Esta ficha no realiza diagnósticos. El SOS todavía no envía alertas ni comparte ubicación.</p>` },
     asistencia: { icon: "🛠️", title: "Asistencia en ruta", html: `
       <p>Encuentra ayuda para tu vehículo y accede rápidamente a los teléfonos oficiales de emergencia en Chile.</p>
@@ -477,6 +491,36 @@ document.addEventListener("DOMContentLoaded", () => {
     const feedback=$('medicalFeedback');
     try { const d=await readDriverProfile(); $('bloodType').value=d.blood_type||''; $('medicalSeverity').value=d.medical_severity||'none'; $('medicalConditions').value=d.medical_conditions||''; $('medicalAllergies').value=d.allergies||''; $('medicalMedications').value=d.medications||''; $('medicalNotes').value=d.medical_notes||''; $('medicalShare').checked=!!d.allow_sos_sharing; } catch(e) { feedback.textContent='Error al cargar: '+e.message; }
     form.addEventListener('submit',async ev=>{ev.preventDefault();const b=form.querySelector('button[type=submit]');b.disabled=true;feedback.textContent='Guardando ficha...';try{await writeDriverProfile({blood_type:$('bloodType').value,medical_severity:$('medicalSeverity').value,medical_conditions:$('medicalConditions').value.trim(),allergies:$('medicalAllergies').value.trim(),medications:$('medicalMedications').value.trim(),medical_notes:$('medicalNotes').value.trim(),allow_sos_sharing:$('medicalShare').checked});feedback.textContent='Ficha médica guardada de forma privada.';}catch(e){feedback.textContent='No se pudo guardar: '+e.message;}finally{b.disabled=false;}});
+    const contactsForm=$('sosContactForm'),contactsList=$('sosContactsList'),contactsFeedback=$('sosContactsFeedback');
+    async function loadSosContacts(){
+      if(!contactsList)return;
+      contactsList.textContent='Cargando contactos...';
+      const {data,error}=await window.RUTA360.supabase.from('emergency_contacts').select('id,name,relationship,phone,email').order('created_at',{ascending:true});
+      if(error)throw error;
+      contactsList.replaceChildren();
+      if(!data?.length){const empty=document.createElement('p');empty.className='module-note';empty.textContent='Todavía no agregas contactos de emergencia.';contactsList.append(empty);return;}
+      data.forEach(contact=>{
+        const card=document.createElement('article');card.className='info-tile';
+        const title=document.createElement('strong');title.textContent=contact.name+(contact.relationship?' · '+contact.relationship:'');card.append(title);
+        if(contact.phone){const phone=document.createElement('p');phone.textContent='Teléfono: '+contact.phone;card.append(phone);const call=document.createElement('a');call.href='tel:'+contact.phone.replace(/[^+0-9]/g,'');call.textContent='LLAMAR';call.className='assist-link';card.append(call);}
+        if(contact.email){const email=document.createElement('p');email.textContent='Correo: '+contact.email;card.append(email);}
+        const remove=document.createElement('button');remove.type='button';remove.className='secondary-button';remove.textContent='ELIMINAR';remove.addEventListener('click',async()=>{if(!confirm('¿Eliminar este contacto de emergencia?'))return;remove.disabled=true;try{const {error}=await window.RUTA360.supabase.from('emergency_contacts').delete().eq('id',contact.id);if(error)throw error;await loadSosContacts();}catch(e){remove.disabled=false;contactsFeedback.textContent='No se pudo eliminar: '+e.message;}});card.append(remove);contactsList.append(card);
+      });
+    }
+    if(contactsForm&&!contactsForm.dataset.ready){
+      contactsForm.dataset.ready='1';
+      loadSosContacts().catch(e=>{contactsList.textContent='No se pudieron cargar los contactos: '+e.message+'. Ejecuta supabase/emergency_contacts.sql.';});
+      contactsForm.addEventListener('submit',async ev=>{
+        ev.preventDefault();const button=contactsForm.querySelector('button[type=submit]');button.disabled=true;contactsFeedback.textContent='Guardando contacto...';
+        try{
+          const name=$('sosContactName').value.trim(),phone=$('sosContactPhone').value.trim(),email=$('sosContactEmail').value.trim();
+          if(!phone&&!email)throw new Error('Agrega al menos un teléfono o un correo.');
+          const {data:authData,error:authError}=await window.RUTA360.supabase.auth.getUser();if(authError)throw authError;if(!authData.user)throw new Error('Tu sesión no está activa.');
+          const {error}=await window.RUTA360.supabase.from('emergency_contacts').insert({user_id:authData.user.id,name,relationship:$('sosContactRelation').value.trim(),phone,email,consent_confirmed:true});
+          if(error)throw error;contactsForm.reset();contactsFeedback.textContent='Contacto guardado. Aún falta activar el servicio de envío automático.';await loadSosContacts();
+        }catch(e){contactsFeedback.textContent='No se pudo guardar: '+e.message;}finally{button.disabled=false;}
+      });
+    }
     const sosButton=$('sendSosButton'),sosStatus=$('sosStatus');
     sosButton?.addEventListener('click',async()=>{
       if(!navigator.geolocation){sosStatus.textContent='Este navegador no permite obtener GPS. Llama directamente a emergencias.';return;}
