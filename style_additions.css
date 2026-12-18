@@ -151,3 +151,35 @@ button:disabled { opacity:.6; cursor:wait; }
 .places-results-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:12px 0;color:var(--turquoise);font-size:11px;letter-spacing:1px}.places-results-head span{color:#7896ac;font-size:9px;text-align:right}.places-results{display:grid;gap:10px}.places-empty{padding:20px 14px;border:1px dashed rgba(57,229,237,.25);border-radius:12px;color:var(--muted);font-size:13px;text-align:center}
 .place-result{display:flex;gap:12px;padding:14px;border:1px solid rgba(57,229,237,.16);border-radius:13px;background:rgba(9,25,42,.8)}.place-result-icon{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:12px;background:rgba(57,229,237,.1);font-size:22px}.place-result-main{min-width:0;flex:1}.place-result-main strong,.place-result-main span,.place-result-main small{display:block;overflow-wrap:anywhere}.place-result-main strong{color:#f2fbff;font-size:14px}.place-result-main span{margin-top:3px;color:#a9c0d0;font-size:11px}.place-result-main small{margin-top:5px;color:var(--turquoise);font-size:10px}.place-result-actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}.place-result-actions a{color:var(--turquoise);font-size:10px;font-weight:bold;text-decoration:none;letter-spacing:.4px}
 @media(max-width:420px){.places-search-row{flex-direction:column}.places-search-row button{width:100%}.places-results-head{align-items:flex-start;flex-direction:column}.places-results-head span{text-align:left}}
+
+/* ===== ALERTAS EN CARRETERA · RUTA 360 ===== */
+.alerts-console{margin:18px 0;padding:16px;border:1px solid rgba(57,229,237,.26);border-radius:18px;background:linear-gradient(145deg,rgba(12,34,53,.92),rgba(5,15,29,.97))}
+.alerts-topline,.alerts-feed-heading,.road-report-head{display:flex;align-items:center;gap:12px}
+.alerts-topline{justify-content:space-between;padding:4px 2px 14px;border-bottom:1px solid var(--border);color:var(--turquoise);font-size:11px;letter-spacing:1px}
+.alerts-topline span{color:#829eb2;font-size:9px}
+.alerts-form{margin-top:16px}
+.alerts-form select,.alerts-filter-row select{width:100%;padding:13px;border:1px solid var(--border);border-radius:9px;background:#071426;color:var(--text);font:inherit;font-size:14px}
+.alerts-form .secondary-button{margin-top:12px}
+.alerts-location-row{display:grid;gap:8px;margin-top:12px}
+.alerts-feed{margin-top:24px}
+.alerts-feed-heading{justify-content:space-between;align-items:flex-start}
+.alerts-feed-heading h3,.official-alerts h3{color:var(--turquoise);font-size:13px;letter-spacing:1px}
+.alerts-feed-heading .secondary-button{width:auto;white-space:nowrap;padding:9px 11px;font-size:10px}
+.alerts-filter-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}
+.alerts-list{display:grid;gap:12px}
+.road-report-card{padding:15px;border:1px solid rgba(57,229,237,.2);border-radius:14px;background:rgba(5,17,31,.85)}
+.road-report-head{align-items:center}
+.road-report-icon{width:40px;height:40px;display:grid;place-items:center;flex:none;border-radius:11px;background:rgba(57,229,237,.1);font-size:21px}
+.road-report-head>div{min-width:0;flex:1}
+.road-report-head strong,.road-report-head small{display:block}
+.road-report-head strong{color:#eafaff;font-size:13px}
+.road-report-head small{color:#849fb2;font-size:10px;margin-top:3px}
+.report-delete{padding:7px 9px;border:1px solid rgba(255,65,94,.5);border-radius:8px;background:transparent;color:#ff8da0;font-size:9px}
+.road-report-place{margin:12px 0 5px;color:var(--turquoise);font-size:12px;font-weight:700}
+.road-report-description{color:#c5d8e7;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.road-report-card>a,.official-alerts>a{display:block;margin-top:10px;color:var(--turquoise);font-size:11px;text-decoration:none}
+.road-report-disclaimer{display:block;margin-top:9px;color:#e5b86c;font-size:9px;letter-spacing:.4px}
+.official-alerts{margin-top:24px;padding:17px;border:1px solid rgba(57,229,237,.2);border-radius:14px;background:rgba(6,20,35,.75)}
+.official-alerts p{font-size:12px;color:#9bb4c7}
+.alerts-safety-note{margin-top:18px;padding:12px;border-left:3px solid #ff526d;background:rgba(100,15,35,.15)}
+@media(max-width:430px){.alerts-filter-row{grid-template-columns:1fr}.alerts-topline{align-items:flex-start;flex-direction:column}.road-report-head{gap:8px}.report-delete{font-size:8px;padding:6px}}
