@@ -584,7 +584,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const registration=await navigator.serviceWorker.ready;
             await registration.showNotification('🆘 RUTA 360 · EMERGENCIA SOS',{
               body:'Emergencia activada. Pincha aquí para ver la ficha médica.',
-              icon:'./icon-192.png',badge:'./icon-192.png',
+              icon:'./icon-192.png',badge:'./icon-192.png',color:'#dc2626',
               tag:'ruta360-emergency-sos',renotify:true,requireInteraction:true,
               vibrate:[300,120,300,120,600],
               data:{url:new URL('/?sosFicha=1',window.location.origin).href}
