@@ -318,7 +318,8 @@ document.addEventListener("DOMContentLoaded", () => {
           <p><span>DESTINO</span>${escapeTripText(trip.destination)}</p>
           ${trip.departure_date ? `<p><span>FECHA</span>${escapeTripText(trip.departure_date)}</p>` : ""}
           ${trip.notes ? `<p class="trip-notes">${escapeTripText(trip.notes)}</p>` : ""}
-          <a class="trip-map-link" href="${mapsUrl}" target="_blank" rel="noopener noreferrer">ABRIR RECORRIDO EN MAPS ↗</a>
+          <button class="primary-button trip-select-button" type="button" data-select-trip="${escapeTripText(trip.id)}">CARGAR EN INICIAR VIAJE</button>
+          <a class="trip-map-link" href="${mapsUrl}" target="_blank" rel="noopener noreferrer">ABRIR TAMBIÉN EN GOOGLE MAPS ↗</a>
         </article>`;
       }).join("");
     } catch (error) {
@@ -437,6 +438,28 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
     $("tripsList").addEventListener("click", async event => {
+      const selectButton = event.target.closest("[data-select-trip]");
+      if (selectButton) {
+        const tripId = selectButton.dataset.selectTrip;
+        try {
+          const { data: userData, error: userError } = await window.RUTA360.supabase.auth.getUser();
+          if (userError) throw userError;
+          if (!userData.user) throw new Error("Inicia sesión nuevamente.");
+          const { data: trip, error } = await window.RUTA360.supabase
+            .from("trips")
+            .select("id, route_name, origin, destination, departure_date, notes")
+            .eq("id", tripId).eq("user_id", userData.user.id).single();
+          if (error) throw error;
+          openModule("viajes");
+          requestAnimationFrame(() => {
+            if (window.RUTA360TripMode?.loadSavedTrip) window.RUTA360TripMode.loadSavedTrip(trip);
+            else $("tripFeedback").textContent = "El módulo de navegación todavía está cargando. Vuelve a pulsar el viaje.";
+          });
+        } catch (error) {
+          alert(error.message || "No se pudo cargar el viaje guardado.");
+        }
+        return;
+      }
       const button = event.target.closest("[data-delete-trip]");
       if (!button) return;
       if (!confirm("¿Eliminar este viaje guardado?")) return;
