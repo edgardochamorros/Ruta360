@@ -539,8 +539,8 @@ document.addEventListener("DOMContentLoaded", () => {
         try{profile=await readDriverProfile();}catch(_){}
         try{const result=await window.RUTA360.supabase.from('emergency_contacts').select('name,relationship,phone,email').eq('consent_confirmed',true);if(result.error)throw result.error;contacts=result.data||[];}catch(contactError){console.warn('RUTA 360 contactos SOS:',contactError);}
         let message='🆘 ALERTA SOS · RUTA 360\nNecesito ayuda. Mi ubicación GPS: '+mapsUrl+'\nPrecisión aproximada: '+Math.round(accuracy)+' m.';
-        if(contacts.length)message+='\nContactos registrados: '+contacts.map(c=>c.name+(c.relationship?' ('+c.relationship+')':'')).join(', ');
-        else if(profile.emergency_contact_name)message+='\nContacto de emergencia: '+profile.emergency_contact_name;
+        if(profile.full_name)message+='\nConductor: '+profile.full_name;
+        if(!contacts.length&&profile.emergency_contact_name)message+='\nContacto de emergencia: '+profile.emergency_contact_name;
         if(profile.allow_sos_sharing){
           const medical=[];
           if(profile.blood_type)medical.push('Grupo sanguíneo: '+profile.blood_type);
