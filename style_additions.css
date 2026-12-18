@@ -124,3 +124,21 @@ button:disabled { opacity:.6; cursor:wait; }
 /* PTT: mantener pulsado para transmitir */
 .radio-talk{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
 .radio-talk:focus-visible{outline:2px solid #fff;outline-offset:4px;}
+
+
+/* Directorio de asistencia en ruta */
+.assist-panel{margin:18px 0;padding:18px;border:1px solid rgba(64,210,225,.2);border-radius:18px;background:linear-gradient(145deg,rgba(15,35,55,.88),rgba(5,15,28,.94));}
+.assist-heading{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.assist-heading>span{font-size:28px}
+.assist-heading strong,.assist-heading small{display:block}
+.assist-heading strong{letter-spacing:.08em;color:#eafcff}
+.assist-heading small{margin-top:4px;color:#9bb4c7}
+.assist-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.assist-link{display:flex;align-items:center;gap:8px;min-height:52px;padding:12px;border:1px solid rgba(74,196,220,.22);border-radius:12px;background:rgba(19,53,73,.48);color:#e8faff;text-decoration:none;font-weight:650;font-size:.9rem}
+.assist-link:active{transform:scale(.98);background:rgba(25,100,120,.5)}
+.assist-number-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.assist-number-grid a{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid rgba(255,91,91,.24);border-radius:12px;background:rgba(80,22,30,.2);text-decoration:none;color:#fff}
+.assist-number-grid a strong{font-size:1.35rem;color:#ff8585;min-width:42px}
+.assist-number-grid a span{font-size:.82rem;color:#e9dfe2}
+.assist-emergency{border-color:rgba(255,92,92,.3)}
+@media(max-width:380px){.assist-grid,.assist-number-grid{grid-template-columns:1fr}}
