@@ -17,6 +17,24 @@ document.addEventListener("DOMContentLoaded", () => {
       <div id="tripsModule">
         <form id="tripForm" class="trip-form">
           <h3>PLANIFICAR UN VIAJE</h3>
+          <section class="trip-ready-panel" aria-labelledby="tripReadyTitle">
+            <div class="trip-ready-heading">
+              <div><span class="trip-ready-kicker">RUTA 360 · MODO VIAJE</span><strong id="tripReadyTitle">ANTES DE SALIR</strong></div>
+              <span id="tripReadyCount" class="trip-ready-count">0/6</span>
+            </div>
+            <div class="trip-ready-track" role="progressbar" aria-label="Preparación del viaje" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" id="tripReadyProgress"><span id="tripReadyBar"></span></div>
+            <p id="tripReadySummary" class="trip-ready-summary" aria-live="polite">Marca lo que ya revisaste para preparar tu salida.</p>
+            <div class="trip-ready-checklist">
+              <label><input type="checkbox" data-trip-check="vehicle"> <span><strong>Vehículo revisado</strong><small>Neumáticos, frenos, luces y niveles.</small></span></label>
+              <label><input type="checkbox" data-trip-check="fuel"> <span><strong>Combustible y autonomía</strong><small>Planifica dónde volverás a cargar.</small></span></label>
+              <label><input type="checkbox" data-trip-check="documents"> <span><strong>Documentos vigentes</strong><small>Licencia, identificación y documentos del vehículo.</small></span></label>
+              <label><input type="checkbox" data-trip-check="equipment"> <span><strong>Equipo de seguridad</strong><small>Casco, protección, botiquín y elementos reflectantes.</small></span></label>
+              <label><input type="checkbox" data-trip-check="route"> <span><strong>Ruta y condiciones revisadas</strong><small>Consulta alertas, clima y estado del camino antes de partir.</small></span></label>
+              <label><input type="checkbox" data-trip-check="contact"> <span><strong>Contacto informado</strong><small>Comparte tu destino y hora estimada con alguien de confianza.</small></span></label>
+            </div>
+            <button id="tripReadyReset" class="trip-ready-reset" type="button">RESTABLECER LISTA</button>
+            <p class="trip-ready-disclaimer">La lista es una ayuda de preparación; no verifica automáticamente el estado del vehículo, clima ni carretera.</p>
+          </section>
           <label for="tripName">Nombre del viaje</label>
           <input id="tripName" maxlength="80" placeholder="Ej. Iquique a San Pedro" required>
           <label for="tripOrigin">Origen</label>
@@ -265,6 +283,33 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  function initializeTripReadiness() {
+    const panel=$("tripForm");
+    if(!panel||panel.dataset.readinessReady==="true")return;
+    panel.dataset.readinessReady="true";
+    const key="ruta360_trip_readiness_v1";
+    const checks=[...panel.querySelectorAll("[data-trip-check]")];
+    const count=$("tripReadyCount"),bar=$("tripReadyBar"),progress=$("tripReadyProgress"),summary=$("tripReadySummary");
+    const read=()=>{try{return JSON.parse(localStorage.getItem(key)||"{}");}catch(error){return {};}};
+    const saved=read();
+    checks.forEach(input=>{input.checked=saved[input.dataset.tripCheck]===true;});
+    const render=()=>{
+      const done=checks.filter(input=>input.checked).length;
+      if(count)count.textContent=done+"/"+checks.length;
+      if(bar)bar.style.width=(done/checks.length*100)+"%";
+      if(progress)progress.setAttribute("aria-valuenow",String(done));
+      if(summary)summary.textContent=done===checks.length?"¡Preparación completada! Haz una última revisión y conduce con atención.":done===0?"Marca lo que ya revisaste para preparar tu salida.": "Llevas "+done+" de "+checks.length+" revisiones completadas.";
+      const state={};checks.forEach(input=>state[input.dataset.tripCheck]=input.checked);
+      try{localStorage.setItem(key,JSON.stringify(state));}catch(error){}
+    };
+    checks.forEach(input=>input.addEventListener("change",render));
+    $("tripReadyReset")?.addEventListener("click",()=>{
+      checks.forEach(input=>input.checked=false);
+      render();
+    });
+    render();
+  }
+
   async function initializeTrips() {
     const form = $("tripForm");
     if (!form || form.dataset.ready === "true") return;
@@ -282,6 +327,7 @@ document.addEventListener("DOMContentLoaded", () => {
     radiusMode?.addEventListener("change",updateRadiusChoice);
     radiusManual?.addEventListener("change",updateRadiusChoice);
     updateRadiusChoice();
+    initializeTripReadiness();
     form.addEventListener("submit", async event => {
       event.preventDefault();
       const feedback = $("tripFeedback");
