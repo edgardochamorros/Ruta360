@@ -13,12 +13,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const modules = {
     viajes: { icon: "🧭", title: "Rutas y viajes", html: `
-      <p>Prepara tus próximos recorridos y mantén tu viaje organizado.</p>
-      <div class="module-grid">
-        <article class="info-tile"><strong>Planificación</strong><span>Define origen, destino y paradas de tu recorrido.</span></article>
-        <article class="info-tile"><strong>Antes de salir</strong><span>Revisa combustible, documentación, clima y estado del vehículo.</span></article>
-      </div>
-      <p class="module-note">La planificación avanzada y el cálculo de rutas se integrarán en una siguiente etapa.</p>` },
+      <p>Planifica tus recorridos y guarda tus viajes en tu cuenta.</p>
+      <div id="tripsModule">
+        <form id="tripForm" class="trip-form">
+          <h3>PLANIFICAR UN VIAJE</h3>
+          <label for="tripName">Nombre del viaje</label>
+          <input id="tripName" maxlength="80" placeholder="Ej. Iquique a San Pedro" required>
+          <label for="tripOrigin">Origen</label>
+          <input id="tripOrigin" maxlength="120" placeholder="Ciudad o dirección de salida" required>
+          <label for="tripDestination">Destino</label>
+          <input id="tripDestination" maxlength="120" placeholder="Ciudad o dirección de llegada" required>
+          <label for="tripDate">Fecha de salida (opcional)</label>
+          <input id="tripDate" type="date">
+          <label for="tripNotes">Notas y paradas (opcional)</label>
+          <textarea id="tripNotes" rows="3" maxlength="1000" placeholder="Paradas, combustible, observaciones..."></textarea>
+          <button class="primary-button" type="submit">GUARDAR VIAJE</button>
+          <p id="tripFeedback" class="module-note" role="status" aria-live="polite"></p>
+        </form>
+        <div class="trips-list">
+          <h3>MIS VIAJES GUARDADOS</h3>
+          <div id="tripsList"><p class="module-note">Cargando tus viajes...</p></div>
+        </div>
+      </div>` },
     vehiculo: { icon: "🚗", title: "Mi vehículo", html: `
       <p>Tu espacio para organizar los datos y el mantenimiento del vehículo.</p>
       <div class="module-grid">
@@ -48,6 +64,104 @@ document.addEventListener("DOMContentLoaded", () => {
       <p>Consulta y comparte alertas relevantes para otros conductores.</p>
       <div class="info-tile"><strong>Alertas en carretera</strong><span>La publicación, consulta y eliminación de reportes todavía requiere conectar este módulo con la base de datos.</span></div>` }
   };
+
+  function escapeTripText(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+  }
+
+  async function loadTrips() {
+    const list = $("tripsList");
+    if (!list) return;
+    list.innerHTML = '<p class="module-note">Cargando tus viajes...</p>';
+    try {
+      const { data: userData, error: userError } = await window.RUTA360.supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!userData.user) throw new Error("Tu sesión no está activa. Vuelve a iniciar sesión.");
+      const { data, error } = await window.RUTA360.supabase
+        .from("trips")
+        .select("id, route_name, origin, destination, departure_date, notes, created_at")
+        .eq("user_id", userData.user.id)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      if (!data?.length) {
+        list.innerHTML = '<p class="module-note">Todavía no tienes viajes guardados. Crea tu primer recorrido arriba.</p>';
+        return;
+      }
+      list.innerHTML = data.map(trip => {
+        const mapsUrl = "https://www.google.com/maps/dir/?api=1&origin=" +
+          encodeURIComponent(trip.origin) + "&destination=" + encodeURIComponent(trip.destination);
+        return `<article class="trip-card">
+          <div class="trip-card-heading"><strong>${escapeTripText(trip.route_name)}</strong>
+          <button class="trip-delete" type="button" data-delete-trip="${escapeTripText(trip.id)}" aria-label="Eliminar viaje">ELIMINAR</button></div>
+          <p><span>ORIGEN</span>${escapeTripText(trip.origin)}</p>
+          <p><span>DESTINO</span>${escapeTripText(trip.destination)}</p>
+          ${trip.departure_date ? `<p><span>FECHA</span>${escapeTripText(trip.departure_date)}</p>` : ""}
+          ${trip.notes ? `<p class="trip-notes">${escapeTripText(trip.notes)}</p>` : ""}
+          <a class="trip-map-link" href="${mapsUrl}" target="_blank" rel="noopener noreferrer">ABRIR RECORRIDO EN MAPS ↗</a>
+        </article>`;
+      }).join("");
+    } catch (error) {
+      list.innerHTML = '<p class="module-note">No se pudieron cargar los viajes: ' +
+        escapeTripText(error.message || "Error de conexión") +
+        '. Si la tabla aún no existe, aplica la migración SQL del repositorio.</p>';
+    }
+  }
+
+  async function initializeTrips() {
+    const form = $("tripForm");
+    if (!form || form.dataset.ready === "true") return;
+    form.dataset.ready = "true";
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const feedback = $("tripFeedback");
+      const submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      feedback.textContent = "Guardando viaje...";
+      try {
+        const { data: userData, error: userError } = await window.RUTA360.supabase.auth.getUser();
+        if (userError) throw userError;
+        if (!userData.user) throw new Error("Inicia sesión para guardar un viaje.");
+        const trip = {
+          user_id: userData.user.id,
+          route_name: $("tripName").value.trim(),
+          origin: $("tripOrigin").value.trim(),
+          destination: $("tripDestination").value.trim(),
+          departure_date: $("tripDate").value || null,
+          notes: $("tripNotes").value.trim() || null
+        };
+        const { error } = await window.RUTA360.supabase.from("trips").insert(trip);
+        if (error) throw error;
+        form.reset();
+        feedback.textContent = "¡Viaje guardado correctamente!";
+        await loadTrips();
+      } catch (error) {
+        feedback.textContent = error.message || "No se pudo guardar el viaje.";
+      } finally {
+        submit.disabled = false;
+      }
+    });
+    $("tripsList").addEventListener("click", async event => {
+      const button = event.target.closest("[data-delete-trip]");
+      if (!button) return;
+      if (!confirm("¿Eliminar este viaje guardado?")) return;
+      button.disabled = true;
+      try {
+        const { data: userData, error: userError } = await window.RUTA360.supabase.auth.getUser();
+        if (userError) throw userError;
+        if (!userData.user) throw new Error("Inicia sesión nuevamente.");
+        const { error } = await window.RUTA360.supabase.from("trips")
+          .delete().eq("id", button.dataset.deleteTrip).eq("user_id", userData.user.id);
+        if (error) throw error;
+        await loadTrips();
+      } catch (error) {
+        alert(error.message || "No se pudo eliminar el viaje.");
+        button.disabled = false;
+      }
+    });
+    await loadTrips();
+  }
 
   function showMessage(message, type = "") {
     authMessage.textContent = message;
@@ -100,6 +214,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("moduleIcon").textContent = module.icon;
     $("moduleTitle").textContent = module.title;
     $("moduleContent").innerHTML = module.html;
+    if (key === "viajes") initializeTrips();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
