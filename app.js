@@ -610,7 +610,7 @@ document.addEventListener("DOMContentLoaded", () => {
           if(sosShareTargets){const note=document.createElement('p');note.className='module-note';note.textContent='Agrega un teléfono con código de país para habilitar el aviso manual por WhatsApp. Para recibir push, el contacto debe registrar su cuenta RUTA 360 con el mismo correo que guardaste aquí.';sosShareTargets.append(note);}
         }
         try {
-          const { data: pushData, error: pushError } = await window.RUTA360.supabase.functions.invoke('notify-sos', { body: { event_id: eventRow.id } });
+          const { data: pushData, error: pushError } = await window.RUTA360.supabase.functions.invoke('notify-emergency-contacts', { body: { event_id: eventRow.id } });
           if (pushError) throw pushError;
           const sent = Number(pushData?.sent || 0);
           sosStatus.textContent += sent > 0
