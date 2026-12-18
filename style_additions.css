@@ -234,3 +234,25 @@ button:disabled { opacity:.6; cursor:wait; }
 .offline-estimate-result small{color:#e7bb75;line-height:1.5}
 .offline-nav-warning{margin:13px 0 0;color:#e6bd7a;font-size:10px;line-height:1.55}
 @media(min-width:600px){.offline-nav-fields{grid-template-columns:1fr 1fr}.offline-nav-fields label:last-child{grid-column:1/-1}}
+
+
+/* RUTA 360 · Preparación visual de ruta seleccionada */
+.route-prep-panel{margin:16px 0 20px;padding:17px;border:1px solid rgba(57,229,237,.3);border-radius:18px;background:linear-gradient(145deg,rgba(11,34,54,.96),rgba(4,14,27,.98));box-shadow:inset 0 1px rgba(255,255,255,.035)}
+.route-prep-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.route-prep-heading>div{display:grid;gap:5px;min-width:0}
+.route-prep-kicker{color:#69e7ed;font-size:9px;font-weight:800;letter-spacing:1.35px}
+.route-prep-heading strong{color:#effcff;font-size:14px;line-height:1.35;letter-spacing:.45px}
+.route-prep-badge{flex:none;padding:7px 9px;border:1px solid rgba(57,229,237,.38);border-radius:20px;color:#75eee7;font-size:9px;font-weight:850;letter-spacing:.7px}
+.route-prep-intro{margin:12px 0;color:#b6cedd;font-size:11px;line-height:1.55}
+.route-prep-steps{display:grid;gap:9px;margin:14px 0;padding:0;list-style:none}
+.route-prep-step{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px;border:1px solid rgba(112,170,194,.16);border-radius:12px;background:rgba(3,16,30,.68)}
+.route-prep-number{display:grid;place-items:center;width:28px;height:28px;border:1px solid rgba(57,229,237,.45);border-radius:50%;color:#7cece8;font-size:12px;font-weight:850}
+.route-prep-step>span:nth-child(2){display:grid;gap:4px;min-width:0}
+.route-prep-step strong{color:#e8f8ff;font-size:11px}
+.route-prep-step small{color:#91adbf;font-size:10px;line-height:1.4}
+.route-prep-step em{color:#78e5dc;font-size:8px;font-style:normal;font-weight:850;letter-spacing:.7px}
+.route-prep-step.is-pending{opacity:.72}
+.route-prep-step.is-pending .route-prep-number{border-color:rgba(135,164,182,.3);color:#9bb2c2}
+.route-prep-step.is-pending em{color:#d4ad70}
+.route-prep-safety{margin:12px 0 0;padding:10px 11px;border-left:3px solid #e5b96f;border-radius:0 8px 8px 0;background:rgba(105,69,19,.13);color:#e7c88f;font-size:10px;line-height:1.55}
+@media(max-width:380px){.route-prep-step{grid-template-columns:28px minmax(0,1fr)}.route-prep-step em{grid-column:2}}
