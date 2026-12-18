@@ -263,9 +263,9 @@ document.addEventListener("DOMContentLoaded", () => {
       ".menu-card[data-section='vehiculo']"
     );
 
-    const start = event.target.closest("#startButton");
-
-    if (card || start) {
+    // El botón INICIAR VIAJE debe abrir Rutas y viajes.
+    // Este módulo solo se carga al seleccionar explícitamente MI VEHÍCULO.
+    if (card) {
       setTimeout(loadVehicles, 0);
     }
   });
