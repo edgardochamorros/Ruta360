@@ -126,9 +126,10 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="warning-panel"><strong>Ficha médica privada</strong><span>Solo tú puedes consultar y modificar estos datos desde tu cuenta. No se comparten automáticamente con otros conductores.</span></div><p>Registra voluntariamente información que podría ayudar en una emergencia.</p>
       <section class="sos-action-panel">
         <strong>ASISTENCIA SOS</strong>
-        <p>Al activar SOS, RUTA 360 solicitará tu GPS, guardará un registro privado e intentará avisar a tus contactos autorizados por SMS y correo. También podrás compartir el mensaje manualmente.</p>
+        <p>Al activar SOS, RUTA 360 solicitará tu GPS, guardará un registro privado y preparará mensajes de WhatsApp para tus contactos de seguridad. Tú confirmarás cada envío.</p>
         <button id="sendSosButton" class="sos-button" type="button">🆘 ACTIVAR SOS Y COMPARTIR UBICACIÓN</button>
         <p id="sosStatus" class="module-note" role="status" aria-live="polite">SOS sin activar.</p>
+        <div id="sosShareTargets" class="sos-share-targets" aria-live="polite"></div>
       </section>
       <section class="data-form" aria-labelledby="sosContactsTitle">
         <h3 id="sosContactsTitle">CONTACTOS DE EMERGENCIA</h3>
@@ -144,7 +145,7 @@ document.addEventListener("DOMContentLoaded", () => {
         </form>
         <div id="sosContactsList" aria-live="polite"><p class="module-note">Cargando contactos...</p></div>
       </section>
-      <form id="medicalForm" class="data-form"><h3>FICHA MÉDICA DE EMERGENCIA</h3><label for="bloodType">Grupo sanguíneo</label><select id="bloodType"><option value="">No informado</option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>No lo sé</option></select><label for="medicalSeverity">Prioridad médica</label><select id="medicalSeverity"><option value="none">Sin prioridad indicada</option><option value="low">Verde · Antecedente relevante</option><option value="medium">Amarillo · Requiere atención</option><option value="high">Rojo · Condición crítica</option></select><label for="medicalConditions">Enfermedades o condiciones</label><textarea id="medicalConditions" rows="3" maxlength="2000" placeholder="Ej. diabetes, epilepsia, hipertensión, problemas cardíacos..."></textarea><label for="medicalAllergies">Alergias</label><textarea id="medicalAllergies" rows="2" maxlength="1500"></textarea><label for="medicalMedications">Medicamentos importantes</label><textarea id="medicalMedications" rows="2" maxlength="1500"></textarea><label for="medicalNotes">Otra información importante</label><textarea id="medicalNotes" rows="3" maxlength="2000"></textarea><label class="check-row"><input id="medicalShare" type="checkbox"> Autorizo incluir estos datos médicos en los avisos SOS enviados a mis contactos.</label><button class="primary-button" type="submit">GUARDAR FICHA MÉDICA</button><p id="medicalFeedback" class="module-note" role="status"></p></form><p class="module-note">Esta ficha no realiza diagnósticos ni sustituye atención profesional. Los avisos automáticos requieren que el servicio de mensajería esté configurado y desplegado.</p>` },
+      <form id="medicalForm" class="data-form"><h3>FICHA MÉDICA DE EMERGENCIA</h3><label for="bloodType">Grupo sanguíneo</label><select id="bloodType"><option value="">No informado</option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>No lo sé</option></select><label for="medicalSeverity">Prioridad médica</label><select id="medicalSeverity"><option value="none">Sin prioridad indicada</option><option value="low">Verde · Antecedente relevante</option><option value="medium">Amarillo · Requiere atención</option><option value="high">Rojo · Condición crítica</option></select><label for="medicalConditions">Enfermedades o condiciones</label><textarea id="medicalConditions" rows="3" maxlength="2000" placeholder="Ej. diabetes, epilepsia, hipertensión, problemas cardíacos..."></textarea><label for="medicalAllergies">Alergias</label><textarea id="medicalAllergies" rows="2" maxlength="1500"></textarea><label for="medicalMedications">Medicamentos importantes</label><textarea id="medicalMedications" rows="2" maxlength="1500"></textarea><label for="medicalNotes">Otra información importante</label><textarea id="medicalNotes" rows="3" maxlength="2000"></textarea><label class="check-row"><input id="medicalShare" type="checkbox"> Autorizo incluir estos datos médicos en los avisos SOS enviados a mis contactos.</label><button class="primary-button" type="submit">GUARDAR FICHA MÉDICA</button><p id="medicalFeedback" class="module-note" role="status"></p></form><p class="module-note">Esta ficha no realiza diagnósticos ni sustituye atención profesional. RUTA 360 no envía mensajes automáticamente: abrirá cada conversación de WhatsApp con el aviso preparado para que confirmes el envío.</p>` },
     asistencia: { icon: "🛠️", title: "Asistencia en ruta", html: `
       <p>Encuentra ayuda para tu vehículo y accede rápidamente a los teléfonos oficiales de emergencia en Chile.</p>
       <section class="assist-panel">
@@ -517,11 +518,11 @@ document.addEventListener("DOMContentLoaded", () => {
           if(!phone&&!email)throw new Error('Agrega al menos un teléfono o un correo.');
           const {data:authData,error:authError}=await window.RUTA360.supabase.auth.getUser();if(authError)throw authError;if(!authData.user)throw new Error('Tu sesión no está activa.');
           const {error}=await window.RUTA360.supabase.from('emergency_contacts').insert({user_id:authData.user.id,name,relationship:$('sosContactRelation').value.trim(),phone,email,consent_confirmed:true});
-          if(error)throw error;contactsForm.reset();contactsFeedback.textContent='Contacto guardado. Aún falta activar el servicio de envío automático.';await loadSosContacts();
+          if(error)throw error;contactsForm.reset();contactsFeedback.textContent='Contacto guardado. Podrá recibir tu alerta SOS por WhatsApp si tiene un número válido.';await loadSosContacts();
         }catch(e){contactsFeedback.textContent='No se pudo guardar: '+e.message;}finally{button.disabled=false;}
       });
     }
-    const sosButton=$('sendSosButton'),sosStatus=$('sosStatus');
+    const sosButton=$('sendSosButton'),sosStatus=$('sosStatus'),sosShareTargets=$('sosShareTargets');
     sosButton?.addEventListener('click',async()=>{
       if(!navigator.geolocation){sosStatus.textContent='Este navegador no permite obtener GPS. Llama directamente a emergencias.';return;}
       sosButton.disabled=true;sosStatus.textContent='Solicitando ubicación GPS...';
@@ -548,17 +549,29 @@ document.addEventListener("DOMContentLoaded", () => {
           if(profile.medications)medical.push('Medicamentos: '+profile.medications);
           if(medical.length)message+='\nInformación médica compartida con tu autorización:\n'+medical.join('\n');
         }
-        let automaticStatus='Servicio automático todavía no configurado.';
-        try{
-          const delivery=await window.RUTA360.supabase.functions.invoke('send-sos',{body:{event_id:eventRow.id}});
-          if(delivery.error)throw delivery.error;
-          const result=delivery.data||{};
-          automaticStatus='Envíos automáticos: '+(result.sent||0)+' enviados, '+(result.failed||0)+' fallidos.';
-        }catch(deliveryError){automaticStatus='No se pudieron enviar avisos automáticos: '+(deliveryError.message||'servicio no configurado')+'.';}
-        sosStatus.textContent='Ubicación registrada. '+automaticStatus+' También puedes compartir manualmente el mensaje.';
-        if(navigator.share){await navigator.share({title:'Alerta SOS RUTA 360',text:message});}
-        else if(profile.emergency_contact_phone){window.location.href='sms:'+profile.emergency_contact_phone.replace(/[^+0-9]/g,'')+'?body='+encodeURIComponent(message);}
-        else{await navigator.clipboard?.writeText(message);sosStatus.textContent='Alerta registrada. No hay contacto configurado; el mensaje se copió si el navegador lo permitió. Llama a emergencias si hay peligro inmediato.';}
+        if(sosShareTargets)sosShareTargets.replaceChildren();
+        const whatsappContacts=contacts.filter(c=>c.phone&&/^\\+?[0-9\\s().-]{8,30}$/.test(c.phone));
+        if(whatsappContacts.length){
+          const heading=document.createElement('h3');heading.textContent='ENVIAR ALERTA POR WHATSAPP';sosShareTargets?.append(heading);
+          whatsappContacts.forEach(contact=>{
+            const digits=contact.phone.replace(/\\D/g,'');
+            const link=document.createElement('a');
+            link.className='assist-link sos-whatsapp-link';
+            link.href='https://wa.me/'+digits+'?text='+encodeURIComponent(message);
+            link.target='_blank';link.rel='noopener noreferrer';
+            link.textContent='🟢 WhatsApp · '+contact.name;
+            sosShareTargets?.append(link);
+          });
+          const note=document.createElement('p');note.className='module-note';note.textContent='Abre cada contacto y pulsa Enviar en WhatsApp. Por seguridad, RUTA 360 no puede enviar mensajes sin tu confirmación.';sosShareTargets?.append(note);
+          sosStatus.textContent='Ubicación registrada. '+whatsappContacts.length+' contacto(s) preparado(s) para WhatsApp. Envía cada alerta desde la conversación.';
+        }else{
+          sosStatus.textContent='Ubicación registrada, pero no hay contactos con número de WhatsApp válido. Actualiza tus contactos de seguridad.';
+          if(sosShareTargets){const note=document.createElement('p');note.className='module-note';note.textContent='Agrega números con código de país, por ejemplo +56912345678.';sosShareTargets.append(note);}
+        }
+        try{await navigator.clipboard?.writeText(message);}catch(_){}
+        if(profile.emergency_contact_phone){
+          const fallback=document.createElement('a');fallback.className='assist-link';fallback.href='tel:'+profile.emergency_contact_phone.replace(/[^+0-9]/g,'');fallback.textContent='📞 LLAMAR A CONTACTO DE EMERGENCIA';sosShareTargets?.append(fallback);
+        }
       }catch(error){
         if(error?.name==='AbortError'){sosStatus.textContent='El registro SOS quedó guardado, pero cancelaste el envío compartido.';}
         else if(error?.code===1)sosStatus.textContent='Permiso GPS denegado. No se compartió ubicación. Puedes llamar a emergencias desde Asistencia.';
