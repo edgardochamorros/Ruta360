@@ -290,3 +290,11 @@ button:disabled { opacity:.6; cursor:wait; }
 .free-maintenance-heading p{margin:5px 0 0;color:#9bb5c7;font-size:11px;line-height:1.5}
 .free-maintenance-form{margin:12px 0 0!important;border-color:rgba(75,196,255,.2)!important}
 .free-maintenance-form button{width:100%}
+
+/* RUTA 360 · ALERTAS PUSH DE MANTENIMIENTO */
+.oil-date-field{display:grid;gap:7px;margin:12px 0;padding:12px;border:1px solid rgba(57,229,237,.24);border-radius:12px;background:rgba(5,30,43,.55)}
+.oil-date-field small,.maintenance-push-setup p,.maintenance-push-setup small{color:#9bb5c7;font-size:11px;line-height:1.5}
+.maintenance-push-setup{display:grid;gap:8px;margin:14px 0;padding:13px;border:1px solid rgba(57,229,237,.28);border-radius:13px;background:rgba(4,24,38,.7)}
+.maintenance-push-setup strong{color:#8feaff;font-size:11px;letter-spacing:1px}
+.maintenance-push-setup p{margin:0}
+.maintenance-push-setup small{overflow-wrap:anywhere}
