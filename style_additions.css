@@ -70,3 +70,23 @@ button:disabled { opacity:.6; cursor:wait; }
   .module-grid { grid-template-columns:1fr; }
   .module-heading h2 { font-size:22px; }
 }
+
+
+/* ===== RUTAS Y VIAJES ===== */
+.trip-form,.trips-list { margin-top:22px; padding:20px; border:1px solid var(--border); border-radius:16px; background:rgba(5,15,29,.72); }
+.trip-form h3,.trips-list h3 { margin-bottom:16px; color:var(--turquoise); font-size:13px; letter-spacing:1.5px; }
+.trip-form label { display:block; margin:14px 0 7px; color:#c7d9e7; font-size:12px; }
+.trip-form input,.trip-form textarea {
+  display:block; width:100%; padding:13px; border:1px solid var(--border); border-radius:9px;
+  background:#071426; color:var(--text); font:inherit; font-size:14px; outline:none;
+}
+.trip-form input:focus,.trip-form textarea:focus { border-color:var(--turquoise); box-shadow:0 0 0 3px rgba(57,229,237,.09); }
+.trip-form button { margin-top:18px; }
+.trip-card { margin:12px 0; padding:17px; border:1px solid var(--border); border-radius:13px; background:linear-gradient(145deg,#10243a,#091526); }
+.trip-card-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+.trip-card-heading strong { color:var(--turquoise); }
+.trip-card p { margin:8px 0; overflow-wrap:anywhere; }
+.trip-card p span { display:block; color:#7f9db3; font-size:9px; letter-spacing:1.5px; }
+.trip-notes { white-space:pre-wrap; color:#c1d3e0; font-size:13px; }
+.trip-delete { padding:7px 9px; border:1px solid rgba(255,41,79,.5); border-radius:7px; background:transparent; color:#ff8297; font-size:9px; }
+.trip-map-link { display:inline-block; margin-top:10px; color:var(--turquoise); font-size:11px; text-decoration:none; letter-spacing:.5px; }
