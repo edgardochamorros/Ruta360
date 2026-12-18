@@ -129,6 +129,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         loadVehicles();
+              });
+    });
+  }
     
 async function saveVehicle(event) {
   event.preventDefault();
