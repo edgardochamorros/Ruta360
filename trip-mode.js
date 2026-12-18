@@ -8,7 +8,7 @@
   let map, routeLayer, userMarker, watchId = null, routeSteps = [], routeCoords = [], nextStep = 0;
   let lastAlertAt = 0, lastPosition = null, lastRestReminder = 0, tripStartedAt = 0;
   let active = false, leafletLoading = null, rotateLoading = null;
-  let lastHeading = null, lastFollowAt = 0;
+  let lastHeading = null, lastFollowAt = 0, lastRerouteAt = 0, routeDestination = null;
   /* RUTA360_PROXIMITY_ALERTS_V1 */
   let routeCumulative = [], roadHazards = [], lastHazardFetch = 0;
   const hazardAlerts = new Set();
@@ -78,7 +78,7 @@
       const url="https://router.project-osrm.org/route/v1/driving/"+a[1]+","+a[0]+";"+b[1]+","+b[0]+"?overview=full&geometries=geojson&steps=true&alternatives=true";
       const response=await fetch(url);if(!response.ok)throw new Error("No se pudo calcular la ruta.");
       const data=await response.json();if(data.code!=="Ok"||!data.routes?.length)throw new Error("No hay una ruta disponible entre esos puntos.");
-      const route=data.routes[0];routeCoords=route.geometry.coordinates.map(c=>[c[1],c[0]]);buildRouteCumulative();
+      const route=data.routes[0];routeDestination=b;routeCoords=route.geometry.coordinates.map(c=>[c[1],c[0]]);buildRouteCumulative();
       roadHazards=[];lastHazardFetch=0;hazardAlerts.clear();
       routeSteps=route.legs.flatMap(leg=>leg.steps||[]).filter(s=>s.maneuver);
       nextStep=0;
@@ -193,6 +193,35 @@
     }
   }
 
+
+  async function recalculateFromCurrentPosition(pos) {
+    if (!routeDestination || Date.now() - lastRerouteAt < 45000) return;
+    lastRerouteAt = Date.now();
+    setStatus("Te has desviado de la ruta. Recalculando desde tu ubicación...");
+    say("Te has desviado de la ruta. Recalculando recorrido.");
+    try {
+      const url = "https://router.project-osrm.org/route/v1/driving/" + pos[1] + "," + pos[0] + ";" + routeDestination[1] + "," + routeDestination[0] + "?overview=full&geometries=geojson&steps=true";
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("No se pudo recalcular la ruta.");
+      const data = await response.json();
+      if (data.code !== "Ok" || !data.routes?.length) throw new Error("No hay una alternativa disponible desde esta ubicación.");
+      const route = data.routes[0];
+      routeCoords = route.geometry.coordinates.map(c => [c[1], c[0]]);
+      buildRouteCumulative();
+      routeSteps = route.legs.flatMap(leg => leg.steps || []).filter(step => step.maneuver);
+      nextStep = 0; roadHazards = []; lastHazardFetch = 0; hazardAlerts.clear();
+      if (routeLayer) routeLayer.remove();
+      routeLayer = L.polyline(routeCoords, { color: "#21d6df", weight: 6, opacity: .9 }).addTo(map);
+      if (map) map.fitBounds(routeLayer.getBounds(), { padding: [24,24] });
+      $("trip360Distance").textContent = formatDistance(route.distance);
+      $("trip360Duration").textContent = Math.round(route.duration / 60) + " min";
+      setStatus("Ruta recalculada desde tu ubicación actual.");
+      say("Ruta recalculada. Continúa siguiendo las nuevas indicaciones.");
+    } catch (error) {
+      setStatus(error.message || "No se pudo recalcular. Detente en un lugar seguro para revisar la ruta.");
+    }
+  }
+
   function updatePosition(position) {
     const pos=[position.coords.latitude,position.coords.longitude];
     const previous=lastPosition;
@@ -220,7 +249,7 @@
       refreshRoadHazards(pos);
       evaluateRoadHazards(pos);
       const offRoute=nearestRouteDistance(pos);
-      if(offRoute>250&&Date.now()-lastAlertAt>45000){lastAlertAt=Date.now();say("Atención. Parece que te has alejado de la ruta. Detente en un lugar seguro para revisar el recorrido.");}
+      if(offRoute>250&&Date.now()-lastRerouteAt>45000){recalculateFromCurrentPosition(pos);}
       if(routeSteps.length&&nextStep<routeSteps.length){
         const step=routeSteps[nextStep], loc=step.maneuver?.location;
         if(loc&&distance(pos,[loc[1],loc[0]])<300){
