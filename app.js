@@ -532,12 +532,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
         const lat=position.coords.latitude,lon=position.coords.longitude,accuracy=position.coords.accuracy;
         const mapsUrl='https://maps.google.com/?q='+lat+','+lon;
-        const {error:insertError}=await window.RUTA360.supabase.from('emergency_events').insert({user_id:auth.data.user.id,latitude:lat,longitude:lon,accuracy_m:Math.round(accuracy),event_type:'sos'});
+        const {data:eventRow,error:insertError}=await window.RUTA360.supabase.from('emergency_events').insert({user_id:auth.data.user.id,latitude:lat,longitude:lon,accuracy_m:Math.round(accuracy),event_type:'sos'}).select('id').single();
         if(insertError)throw insertError;
-        let profile={};
+        let profile={};let contacts=[];
         try{profile=await readDriverProfile();}catch(_){}
+        try{const result=await window.RUTA360.supabase.from('emergency_contacts').select('name,relationship,phone,email').eq('consent_confirmed',true);if(result.error)throw result.error;contacts=result.data||[];}catch(contactError){console.warn('RUTA 360 contactos SOS:',contactError);}
         let message='🆘 ALERTA SOS · RUTA 360\nNecesito ayuda. Mi ubicación GPS: '+mapsUrl+'\nPrecisión aproximada: '+Math.round(accuracy)+' m.';
-        if(profile.emergency_contact_name)message+='\nContacto de emergencia: '+profile.emergency_contact_name;
+        if(contacts.length)message+='\nContactos registrados: '+contacts.map(c=>c.name+(c.relationship?' ('+c.relationship+')':'')).join(', ');
+        else if(profile.emergency_contact_name)message+='\nContacto de emergencia: '+profile.emergency_contact_name;
         if(profile.allow_sos_sharing){
           const medical=[];
           if(profile.blood_type)medical.push('Grupo sanguíneo: '+profile.blood_type);
@@ -546,7 +548,14 @@ document.addEventListener("DOMContentLoaded", () => {
           if(profile.medications)medical.push('Medicamentos: '+profile.medications);
           if(medical.length)message+='\nInformación médica compartida con tu autorización:\n'+medical.join('\n');
         }
-        sosStatus.textContent='Ubicación registrada. Elige un contacto y confirma el envío en la aplicación que se abrirá. RUTA 360 no envía el mensaje automáticamente.';
+        let automaticStatus='Servicio automático todavía no configurado.';
+        try{
+          const delivery=await window.RUTA360.supabase.functions.invoke('send-sos',{body:{event_id:eventRow.id}});
+          if(delivery.error)throw delivery.error;
+          const result=delivery.data||{};
+          automaticStatus='Envíos automáticos: '+(result.sent||0)+' enviados, '+(result.failed||0)+' fallidos.';
+        }catch(deliveryError){automaticStatus='No se pudieron enviar avisos automáticos: '+(deliveryError.message||'servicio no configurado')+'.';}
+        sosStatus.textContent='Ubicación registrada. '+automaticStatus+' También puedes compartir manualmente el mensaje.';
         if(navigator.share){await navigator.share({title:'Alerta SOS RUTA 360',text:message});}
         else if(profile.emergency_contact_phone){window.location.href='sms:'+profile.emergency_contact_phone.replace(/[^+0-9]/g,'')+'?body='+encodeURIComponent(message);}
         else{await navigator.clipboard?.writeText(message);sosStatus.textContent='Alerta registrada. No hay contacto configurado; el mensaje se copió si el navegador lo permitió. Llama a emergencias si hay peligro inmediato.';}
