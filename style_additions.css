@@ -192,3 +192,23 @@ button:disabled { opacity:.6; cursor:wait; }
 .official-road-alerts-list{display:grid;gap:12px;margin:12px 0}
 .official-road-card{border-color:rgba(56,214,232,.32);background:rgba(6,24,40,.72)}
 .official-source-tag{align-self:flex-start;padding:5px 8px;border:1px solid rgba(56,214,232,.5);border-radius:999px;color:#67e8f9;font-size:.68rem;font-weight:800;letter-spacing:.08em}
+
+
+/* RUTA 360 · MODO VIAJE: preparación previa */
+.trip-ready-panel{margin:16px 0 22px;padding:17px;border:1px solid rgba(57,229,237,.3);border-radius:18px;background:linear-gradient(145deg,rgba(12,37,57,.94),rgba(5,15,29,.98));box-shadow:inset 0 1px rgba(255,255,255,.04),0 12px 28px rgba(0,0,0,.16)}
+.trip-ready-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.trip-ready-heading>div{display:grid;gap:5px}
+.trip-ready-kicker{font-size:9px;letter-spacing:1.5px;color:#65dfe8;font-weight:800}
+.trip-ready-heading strong{font-size:16px;letter-spacing:1px;color:#f0fcff}
+.trip-ready-count{min-width:48px;padding:8px 10px;text-align:center;border:1px solid rgba(57,229,237,.32);border-radius:12px;color:#6df2ef;font-weight:800;font-variant-numeric:tabular-nums}
+.trip-ready-track{height:7px;margin:15px 0 10px;overflow:hidden;border-radius:10px;background:rgba(140,180,200,.16)}
+.trip-ready-track span{display:block;width:0;height:100%;border-radius:10px;background:linear-gradient(90deg,#24b8d0,#5df0dc);transition:width .2s ease}
+.trip-ready-summary{margin:0 0 12px;color:#b8d4e1;font-size:12px}
+.trip-ready-checklist{display:grid;gap:8px}
+.trip-ready-checklist label{display:flex;align-items:flex-start;gap:11px;padding:11px;border:1px solid rgba(113,180,205,.14);border-radius:12px;background:rgba(5,20,35,.62);cursor:pointer}
+.trip-ready-checklist input{width:18px;height:18px;flex:none;margin:2px 0 0;accent-color:#37dce2}
+.trip-ready-checklist label span{display:grid;gap:3px}
+.trip-ready-checklist strong{color:#e8f8ff;font-size:12px}
+.trip-ready-checklist small{color:#8faebe;font-size:10px;line-height:1.4}
+.trip-ready-reset{margin-top:12px;padding:8px 10px;border:1px solid rgba(107,190,208,.25);border-radius:9px;background:transparent;color:#9edbe5;font-size:10px;font-weight:750;letter-spacing:.5px}
+.trip-ready-disclaimer{margin:12px 0 0;color:#e2b978;font-size:10px;line-height:1.5}
