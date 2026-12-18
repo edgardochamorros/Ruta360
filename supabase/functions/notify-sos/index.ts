@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
       title: "🆘 RUTA 360 · EMERGENCIA SOS",
       body: "Tu contacto necesita ayuda. Toca para abrir RUTA 360 y consultar la alerta.",
       tag: "ruta360-sos-" + event.id,
-      url: new URL("/?sosFicha=1", url).href
+      url: "/?sosFicha=1"
     });
     let sent = 0, failed = 0;
     for (const target of (targets || [])) {
