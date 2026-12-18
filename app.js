@@ -37,7 +37,7 @@ document.addEventListener("DOMContentLoaded", () => {
           </section>
           <section class="offline-nav-panel" aria-labelledby="offlineNavTitle">
             <div class="offline-nav-heading"><div><span class="offline-nav-kicker">MODO VIAJE PROTEGIDO</span><strong id="offlineNavTitle">ÚLTIMO PUNTO CONOCIDO</strong></div><span class="offline-nav-signal">GPS · SIN INTERNET</span></div>
-            <p class="offline-nav-intro">Guarda posiciones en este teléfono mientras el GPS esté disponible. Si pierdes cobertura móvil, podrás proyectar una posición aproximada desde el último registro.</p>
+            <p class="offline-nav-intro">Registra el último punto GPS en este teléfono. La navegación sin conexión todavía no está activa: primero debes elegir una ruta real y guardar su trazado.</p>
             <div class="offline-nav-actions"><button id="offlineGpsStart" class="primary-button" type="button">ACTIVAR REGISTRO GPS</button><button id="offlineGpsStop" class="secondary-button" type="button" disabled>DETENER</button></div>
             <p id="offlineGpsStatus" class="module-note" role="status" aria-live="polite">Todavía no hay una posición guardada en este dispositivo.</p>
             <div class="offline-route-status" id="offlineRouteStatus" role="status" aria-live="polite">
@@ -52,6 +52,19 @@ document.addEventListener("DOMContentLoaded", () => {
           <input id="tripOrigin" maxlength="120" placeholder="Ciudad o dirección de salida" required>
           <label for="tripDestination">Destino</label>
           <input id="tripDestination" maxlength="120" placeholder="Ciudad o dirección de llegada" required>
+          <section class="route-prep-panel" aria-labelledby="routePrepTitle">
+            <div class="route-prep-heading">
+              <div><span class="route-prep-kicker">PLANIFICADOR DE RECORRIDO</span><strong id="routePrepTitle">ELEGIR RUTA Y PREPARAR SIN CONEXIÓN</strong></div>
+              <span class="route-prep-badge">ETAPA 1</span>
+            </div>
+            <p class="route-prep-intro">Este será el flujo antes de iniciar tu viaje. RUTA 360 no marcará una ruta como descargada hasta guardar su trazado real en el dispositivo.</p>
+            <ol class="route-prep-steps">
+              <li class="route-prep-step is-current"><span class="route-prep-number">1</span><span><strong>Definir origen y destino</strong><small>Completa los campos de este viaje.</small></span><em>DATOS</em></li>
+              <li class="route-prep-step is-pending"><span class="route-prep-number">2</span><span><strong>Calcular y elegir alternativa</strong><small>Comparar recorridos reales, distancia y duración.</small></span><em>PENDIENTE</em></li>
+              <li class="route-prep-step is-pending"><span class="route-prep-number">3</span><span><strong>Guardar trazado en el teléfono</strong><small>Comprobar que la ruta quede disponible sin internet.</small></span><em>PENDIENTE</em></li>
+            </ol>
+            <p class="route-prep-safety">La proyección fuera de cobertura permanecerá desactivada hasta completar las etapas 2 y 3. El GPS local y una estimación de ruta nunca se mostrarán como si fueran lo mismo.</p>
+          </section>
           <label for="tripDate">Fecha de salida (opcional)</label>
           <input id="tripDate" type="date">
           <section class="info-tile" style="margin:14px 0">
