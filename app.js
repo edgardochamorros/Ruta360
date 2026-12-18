@@ -730,12 +730,62 @@ document.addEventListener("DOMContentLoaded", () => {
     if(value===null||value===undefined||value==="")return "Fecha no informada";
     const d=new Date(Number(value));return Number.isNaN(d.getTime())?"Fecha no informada":d.toLocaleString("es-CL",{dateStyle:"short",timeStyle:"short"});
   }
+  let roadAlertsCenter=null;
+  let roadAlertsLocationPromise=null;
+  function roadAlertsDistanceKm(lat1,lon1,lat2,lon2){
+    const rad=n=>n*Math.PI/180,dLat=rad(lat2-lat1),dLon=rad(lon2-lon1);
+    const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;
+    return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+  }
+  async function classifyRoadAlertsZone(lat,lon){
+    const query='[out:json][timeout:12];nwr(around:1000,'+lat+','+lon+')["building"];out count;';
+    try{
+      const response=await fetch("https://overpass-api.de/api/interpreter?data="+encodeURIComponent(query),{cache:"no-store"});
+      if(!response.ok)throw new Error("Densidad no disponible");
+      const data=await response.json(),count=Number(data.elements?.[0]?.tags?.total||0);
+      if(Number.isFinite(count)&&count>0)return count>=250?{radius:4,label:"zona muy poblada"}:{radius:10,label:"zona poco poblada o rural"};
+    }catch(error){}
+    try{
+      const response=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+lat+"&lon="+lon+"&zoom=14&addressdetails=1",{headers:{Accept:"application/json"},cache:"no-store"});
+      if(response.ok){
+        const a=(await response.json()).address||{};
+        if(a.city||a.city_district||a.suburb)return {radius:4,label:"zona urbana"};
+        if(a.village||a.hamlet||a.town||a.municipality||a.county)return {radius:10,label:"zona poco poblada o rural"};
+      }
+    }catch(error){}
+    return {radius:4,label:"densidad no confirmada · radio preventivo"};
+  }
+  async function ensureRoadAlertsRadius(force=false){
+    if(roadAlertsCenter&&!force&&Date.now()-roadAlertsCenter.timestamp<120000)return roadAlertsCenter;
+    if(roadAlertsLocationPromise&&!force)return roadAlertsLocationPromise;
+    roadAlertsLocationPromise=new Promise((resolve,reject)=>{
+      if(!navigator.geolocation){reject(new Error("Tu navegador no permite obtener ubicación GPS."));return;}
+      navigator.geolocation.getCurrentPosition(async pos=>{
+        const zone=await classifyRoadAlertsZone(pos.coords.latitude,pos.coords.longitude);
+        roadAlertsCenter={latitude:pos.coords.latitude,longitude:pos.coords.longitude,radiusKm:zone.radius,zoneLabel:zone.label,timestamp:Date.now()};
+        resolve(roadAlertsCenter);
+      },err=>reject(new Error(err.code===1?"Permiso de ubicación denegado. Activa el GPS para ver alertas cercanas.":"No se pudo obtener tu ubicación. Activa el GPS e inténtalo nuevamente.")),{enableHighAccuracy:true,timeout:15000,maximumAge:120000});
+    }).finally(()=>{roadAlertsLocationPromise=null;});
+    return roadAlertsLocationPromise;
+  }
+  function roadAlertIsNearby(lat,lon,center=roadAlertsCenter){
+    if(!center||lat===null||lon===null||lat===undefined||lon===undefined)return false;
+    const distance=roadAlertsDistanceKm(center.latitude,center.longitude,Number(lat),Number(lon));
+    return Number.isFinite(distance)&&distance<=center.radiusKm;
+  }
+  function roadAlertDistanceLabel(lat,lon){
+    if(!roadAlertsCenter)return "";
+    const d=roadAlertsDistanceKm(roadAlertsCenter.latitude,roadAlertsCenter.longitude,Number(lat),Number(lon));
+    return Number.isFinite(d)?"A "+d.toFixed(1)+" km de ti":"";
+  }
   async function loadOfficialRoadAlerts(){
     const list=$("officialRoadAlertsList"),status=$("officialAlertsStatus"),button=$("refreshOfficialAlerts");
     if(!list||!status)return;
     if(button)button.disabled=true;
-    status.textContent="Consultando registros oficiales del MOP...";
+    status.textContent="Obteniendo ubicación y definiendo radio de alertas...";
     try{
+      const center=await ensureRoadAlertsRadius();
+      status.textContent="Buscando alertas oficiales · "+center.radiusKm+" km · "+center.zoneLabel+"...";
       const params=new URLSearchParams({
         where:"1=1",
         outFields:"OBJECTID,ESTADO,DIRECCION,FECHA_INGRESO,FECHA_EMERGENCIA,RESUMEN_EMERGENCIA,NIVEL_DE_GRAVEDAD,DESCRIPCION_DETALLADA,CAMINO,NOMBRE_CAMINO,REGION,KM_INICIO_SEGMENTO,KM_FIN_SEGMENTO,TRANSITO,RESTRICCION",
@@ -746,8 +796,12 @@ document.addEventListener("DOMContentLoaded", () => {
       const data=await response.json();
       if(data.error)throw new Error(data.error.message||"Error del servicio geográfico del MOP");
       const features=Array.isArray(data.features)?data.features:[];
-      if(!features.length){list.innerHTML='<div class="places-empty">La fuente oficial no está entregando emergencias viales para mostrar en este momento.</div>';status.textContent="Consulta completada · "+new Date().toLocaleTimeString("es-CL");return;}
-      list.innerHTML=features.map(feature=>{
+      const nearby=features.filter(feature=>{const g=feature.geometry||{};return roadAlertIsNearby(g.y,g.x,center);});
+      if(!nearby.length){
+        list.innerHTML='<div class="places-empty">No hay alertas oficiales del MOP dentro de '+center.radiusKm+' km de tu ubicación. Seguiremos consultando automáticamente.</div>';
+        status.textContent="Radio activo: "+center.radiusKm+" km · "+center.zoneLabel+" · "+new Date().toLocaleTimeString("es-CL");return;
+      }
+      list.innerHTML=nearby.map(feature=>{
         const a=feature.attributes||{},g=feature.geometry||{};
         const title=a.RESUMEN_EMERGENCIA||"Emergencia vial reportada por MOP";
         const road=a.NOMBRE_CAMINO||a.CAMINO||"Camino no informado";
@@ -756,17 +810,17 @@ document.addEventListener("DOMContentLoaded", () => {
         const desc=a.DESCRIPCION_DETALLADA||a.TRANSITO||a.RESTRICCION||"La institución no publicó una descripción adicional.";
         const state=[a.ESTADO,a.NIVEL_DE_GRAVEDAD,a.TRANSITO,a.RESTRICCION].filter(Boolean).join(" · ");
         const x=Number(g.x),y=Number(g.y),map=(Number.isFinite(x)&&Number.isFinite(y))?"https://www.google.com/maps?q="+y+","+x:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(road+" "+(a.REGION||"Chile"));
-        return '<article class="road-report-card official-road-card"><div class="road-report-head"><span class="road-report-icon">🏛️</span><div><strong>'+escapeTripText(title)+'</strong><small>MOP · Emergencia oficial · '+officialDate(a.FECHA_EMERGENCIA||a.FECHA_INGRESO)+'</small></div><span class="official-source-tag">OFICIAL</span></div><p class="road-report-place">'+escapeTripText(place)+'</p><p class="road-report-description">'+escapeTripText(desc)+'</p>'+(state?'<small class="road-report-disclaimer">'+escapeTripText(state)+'</small>':'')+'<a href="'+map+'" target="_blank" rel="noopener noreferrer">VER UBICACIÓN EN MAPA ↗</a></article>';
+        return '<article class="road-report-card official-road-card"><div class="road-report-head"><span class="road-report-icon">🏛️</span><div><strong>'+escapeTripText(title)+'</strong><small>MOP · Emergencia oficial · '+officialDate(a.FECHA_EMERGENCIA||a.FECHA_INGRESO)+'</small></div><span class="official-source-tag">OFICIAL</span></div><p class="road-report-place">'+escapeTripText(place)+'</p><small class="road-report-disclaimer">'+roadAlertDistanceLabel(y,x)+'</small><p class="road-report-description">'+escapeTripText(desc)+'</p>'+(state?'<small class="road-report-disclaimer">'+escapeTripText(state)+'</small>':'')+'<a href="'+map+'" target="_blank" rel="noopener noreferrer">VER UBICACIÓN EN MAPA ↗</a></article>';
       }).join("");
-      status.textContent=features.length+" registros recibidos desde el servicio del MOP · última consulta "+new Date().toLocaleTimeString("es-CL");
+      status.textContent=nearby.length+" alertas oficiales dentro de "+center.radiusKm+" km · "+center.zoneLabel+" · "+new Date().toLocaleTimeString("es-CL");
     }catch(error){
-      list.innerHTML='<div class="places-empty">No fue posible conectar con la fuente automática del MOP: '+escapeTripText(error.message||"Error de conexión")+'. Puedes reintentar o consultar el enlace institucional.</div>';
-      status.textContent="Fuente automática temporalmente no disponible. Los reportes comunitarios siguen funcionando.";
+      list.innerHTML='<div class="places-empty">'+escapeTripText(error.message||"No fue posible consultar alertas cercanas.")+'</div>';
+      status.textContent="Activa el GPS y permite la ubicación para filtrar alertas cercanas. Los reportes comunitarios siguen funcionando.";
     }finally{if(button)button.disabled=false;}
   }
   function initializeOfficialRoadAlerts(){
     const button=$("refreshOfficialAlerts");if(!button||button.dataset.ready)return;button.dataset.ready="1";
-    button.addEventListener("click",loadOfficialRoadAlerts);
+    button.addEventListener("click",()=>{ensureRoadAlertsRadius(true).then(loadOfficialRoadAlerts).catch(loadOfficialRoadAlerts);});
     if(window.__ruta360OfficialAlertsTimer)clearInterval(window.__ruta360OfficialAlertsTimer);
     loadOfficialRoadAlerts();
     window.__ruta360OfficialAlertsTimer=setInterval(()=>{if($("officialRoadAlertsList"))loadOfficialRoadAlerts();},5*60*1000);
@@ -785,15 +839,16 @@ document.addEventListener("DOMContentLoaded", () => {
       await getRoadReportUser();
       const {data,error}=await window.RUTA360.supabase.from("road_reports").select("id,user_id,category,road,area,description,latitude,longitude,created_at").order("created_at",{ascending:false}).limit(250);
       if(error)throw error;
+      const center=await ensureRoadAlertsRadius();
       const category=$("reportFilter")?.value||"all",hours=$("reportTimeFilter")?.value||"72",cutoff=hours==="all"?0:Date.now()-Number(hours)*3600000;
-      const rows=(data||[]).filter(r=>(category==="all"||r.category===category)&&(!cutoff||new Date(r.created_at).getTime()>=cutoff));
-      if(!rows.length){list.innerHTML='<div class="places-empty">No hay alertas para este filtro. Puedes ser el primero en compartir un aviso.</div>';return;}
+      const rows=(data||[]).filter(r=>(category==="all"||r.category===category)&&(!cutoff||new Date(r.created_at).getTime()>=cutoff)&&roadAlertIsNearby(r.latitude,r.longitude,center));
+      if(!rows.length){list.innerHTML='<div class="places-empty">No hay reportes con ubicación dentro de '+center.radiusKm+' km. Los avisos sin GPS no se pueden ubicar en el radio cercano.</div>';return;}
       const user=await getRoadReportUser();
       list.innerHTML=rows.map(r=>{
         const meta=REPORT_TYPES[r.category]||REPORT_TYPES.other;
         const mapUrl=(r.latitude!=null&&r.longitude!=null)?"https://www.google.com/maps?q="+r.latitude+","+r.longitude:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(r.road+" "+r.area);
         const own=r.user_id===user.id;
-        return '<article class="road-report-card"><div class="road-report-head"><span class="road-report-icon">'+meta[0]+'</span><div><strong>'+escapeTripText(meta[1])+'</strong><small>'+reportTimeLabel(r.created_at)+'</small></div>'+(own?'<button class="report-delete" type="button" data-delete-report="'+escapeTripText(r.id)+'">ELIMINAR</button>':'')+'</div><p class="road-report-place">'+escapeTripText(r.road)+' · '+escapeTripText(r.area)+'</p><p class="road-report-description">'+escapeTripText(r.description)+'</p><a href="'+mapUrl+'" target="_blank" rel="noopener noreferrer">VER SECTOR EN MAPA ↗</a><small class="road-report-disclaimer">Aviso comunitario no verificado</small></article>';
+        return '<article class="road-report-card"><div class="road-report-head"><span class="road-report-icon">'+meta[0]+'</span><div><strong>'+escapeTripText(meta[1])+'</strong><small>'+reportTimeLabel(r.created_at)+'</small></div>'+(own?'<button class="report-delete" type="button" data-delete-report="'+escapeTripText(r.id)+'">ELIMINAR</button>':'')+'</div><p class="road-report-place">'+escapeTripText(r.road)+' · '+escapeTripText(r.area)+'</p><small class="road-report-disclaimer">'+roadAlertDistanceLabel(r.latitude,r.longitude)+'</small><p class="road-report-description">'+escapeTripText(r.description)+'</p><a href="'+mapUrl+'" target="_blank" rel="noopener noreferrer">VER SECTOR EN MAPA ↗</a><small class="road-report-disclaimer">Aviso comunitario no verificado</small></article>';
       }).join("");
     }catch(error){list.innerHTML='<div class="places-empty">No se pudieron cargar los reportes: '+escapeTripText(error.message||"Error de conexión")+'. Verifica que hayas ejecutado supabase/road_reports.sql en Supabase.</div>';}
   }
