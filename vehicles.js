@@ -95,6 +95,20 @@ document.addEventListener("DOMContentLoaded", () => {
       if (error) alert("No se pudo eliminar: "+error.message); else loadVehicles();
     }));
 
+    list.querySelectorAll("[data-enable-maintenance-push]").forEach(button =>
+      button.addEventListener("click", async () => {
+        const status=button.parentElement.querySelector("[data-maintenance-push-status]");
+        button.disabled=true; status.textContent="Activando notificaciones...";
+        try {
+          if(!window.RUTA360Push?.enable) throw new Error("No se pudo cargar el módulo de notificaciones. Recarga RUTA 360.");
+          await window.RUTA360Push.enable();
+          status.textContent="✅ Este teléfono quedó registrado para recibir alertas de mantenimiento.";
+          button.textContent="NOTIFICACIONES ACTIVADAS";
+        } catch(error) {
+          status.textContent="No se pudo activar: "+error.message;
+          button.disabled=false;
+        }
+      }));
     list.querySelectorAll("[data-maintenance-form]").forEach(form =>
       form.addEventListener("submit", saveMaintenance));
     list.querySelectorAll("[data-free-maintenance-form]").forEach(form =>
@@ -134,6 +148,12 @@ document.addEventListener("DOMContentLoaded", () => {
             const left=Number(r.next_due_mileage)-mileage;
             return '<div class="maintenance-alert"><strong>'+(left<0?'MANTENIMIENTO VENCIDO':'MANTENIMIENTO PRÓXIMO')+'</strong><span>'+esc(r.service_type)+': '+(left<0?'atrasado '+fmt(Math.abs(left))+' km':'faltan '+fmt(left)+' km')+'</span></div>';
           }).join("")}
+          <div class="maintenance-push-setup">
+            <strong>🔔 ALERTAS DE MANTENIMIENTO</strong>
+            <p>Activa las notificaciones en este teléfono para recibir el aviso del cambio de aceite.</p>
+            <button type="button" class="secondary-button" data-enable-maintenance-push>ACTIVAR NOTIFICACIONES PUSH</button>
+            <small data-maintenance-push-status role="status" aria-live="polite"></small>
+          </div>
           <form class="data-form" data-maintenance-form data-vehicle-id="${esc(v.id)}">
             <h3>REGISTRAR SERVICIO</h3>
             <label>Tipo de mantenimiento</label>
@@ -142,6 +162,11 @@ document.addEventListener("DOMContentLoaded", () => {
             <label>Kilometraje al realizarlo</label><input name="mileage" type="number" min="0" value="${mileage}" required>
             <label>Intervalo para el próximo servicio (km)</label><input name="interval_km" type="number" min="1" placeholder="Ej: 5000">
             <small>Configúralo según el manual del fabricante o las indicaciones de tu taller. No todos los vehículos usan el mismo intervalo.</small>
+            <div class="oil-date-field">
+              <label>Fecha límite del próximo cambio de aceite (solo para cambio de aceite)</label>
+              <input name="next_due_date" type="date">
+              <small>RUTA 360 enviará una notificación push 15 días antes, el día del límite y si queda atrasado. Debes activar las notificaciones en este teléfono.</small>
+            </div>
             <label>Costo (CLP, opcional)</label><input name="cost" type="number" min="0" step="1" placeholder="Ej: 85000">
             <label>Detalle / repuestos / observaciones</label><textarea name="notes" maxlength="1500" placeholder="Marca del aceite, filtro utilizado, trabajo realizado..."></textarea>
             <button class="primary-button" type="submit">GUARDAR MANTENIMIENTO</button>
@@ -176,7 +201,8 @@ document.addEventListener("DOMContentLoaded", () => {
             return `<div class="maintenance-record">
               <strong>${esc(r.service_type)}</strong>
               <span>${esc(r.service_date)} · ${fmt(r.mileage)} km</span>
-              <span>Próximo: ${due}${left===null?"":left<0?" · VENCIDO": " · Restan "+fmt(left)+" km"}</span>
+              <span>Próximo por kilometraje: ${due}${left===null?"":left<0?" · VENCIDO": " · Restan "+fmt(left)+" km"}</span>
+              ${r.service_type==="Cambio de aceite" && r.next_due_date ? '<span>Fecha límite de aceite: '+esc(r.next_due_date)+' · '+(new Date(r.next_due_date+"T00:00:00")<new Date(new Date().toDateString())?"FECHA VENCIDA":"PROGRAMADA")+'</span>' : ""}
               <span>Costo: ${r.cost==null?"No indicado":"$"+fmt(r.cost)}</span>
               ${r.notes?'<small>'+esc(r.notes)+'</small>':""}
               <button type="button" class="sos-button" data-delete-service="${esc(r.id)}">ELIMINAR REGISTRO</button>
@@ -217,6 +243,9 @@ document.addEventListener("DOMContentLoaded", () => {
       feedback.textContent="Guardando servicio...";
       const user=await getUser();
       const serviceMileage=Number(values.mileage), interval=values.interval_km?Number(values.interval_km):null;
+      const nextDueDate=values.service_type==="Cambio de aceite" && values.next_due_date ? values.next_due_date : null;
+      if(values.service_type==="Cambio de aceite" && values.next_due_date && values.next_due_date<values.service_date)
+        throw new Error("La fecha límite del próximo cambio no puede ser anterior al servicio.");
       if (!Number.isFinite(serviceMileage)||serviceMileage<0) throw new Error("Kilometraje inválido.");
       if (interval!==null&&(!Number.isFinite(interval)||interval<=0)) throw new Error("El intervalo debe ser mayor que cero.");
       const {data:vehicle,error:vehicleError}=await db.from("vehicles").select("mileage")
@@ -231,6 +260,7 @@ document.addEventListener("DOMContentLoaded", () => {
         user_id:user.id,vehicle_id:form.dataset.vehicleId,service_type:values.service_type,
         service_date:values.service_date,mileage:serviceMileage,interval_km:interval,
         next_due_mileage:interval===null?null:serviceMileage+interval,
+        next_due_date:nextDueDate,
         cost:values.cost===""?null:Number(values.cost),notes:values.notes.trim()
       });
       if(error) throw error;
