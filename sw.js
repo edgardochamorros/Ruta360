@@ -1,5 +1,5 @@
 /* RUTA 360 - Service Worker */
-const CACHE_NAME = "ruta360-v11";
+const CACHE_NAME = "ruta360-v12";
 const APP_FILES = [
   "./","./index.html","./style.css","./style_additions.css",
   "./app.js","./supabase.js","./manifest.json","./icon-192.png","./icon-512.png"
