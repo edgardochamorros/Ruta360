@@ -626,6 +626,10 @@ document.addEventListener("DOMContentLoaded", () => {
           });
           const note=document.createElement('p');note.className='module-note';note.textContent='Abre cada contacto y pulsa Enviar en WhatsApp. Por seguridad, RUTA 360 no puede enviar mensajes sin tu confirmación.';sosShareTargets?.append(note);
           sosStatus.textContent='Ubicación registrada. '+whatsappContacts.length+' contacto(s) preparado(s) para WhatsApp. Envía cada alerta desde la conversación.';
+        }else{
+          sosStatus.textContent='Ubicación registrada, pero no hay contactos con número de WhatsApp válido. Actualiza tus contactos de seguridad.';
+          if(sosShareTargets){const note=document.createElement('p');note.className='module-note';note.textContent='Agrega números con código de país, por ejemplo +56912345678.';sosShareTargets.append(note);}
+        }
         try {
           const { data: pushData, error: pushError } = await window.RUTA360.supabase.functions.invoke('notify-sos', { body: { event_id: eventRow.id } });
           if (pushError) throw pushError;
@@ -636,10 +640,6 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (pushError) {
           console.warn('RUTA 360: no se pudo enviar la notificación push:', pushError);
           sosStatus.textContent += ' Aviso push no disponible; revisa la configuración.';
-        }
-        }else{
-          sosStatus.textContent='Ubicación registrada, pero no hay contactos con número de WhatsApp válido. Actualiza tus contactos de seguridad.';
-          if(sosShareTargets){const note=document.createElement('p');note.className='module-note';note.textContent='Agrega números con código de país, por ejemplo +56912345678.';sosShareTargets.append(note);}
         }
         try{await navigator.clipboard?.writeText(message);}catch(_){}
         if(profile.emergency_contact_phone){
