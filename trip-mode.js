@@ -1,0 +1,156 @@
+/* RUTA 360 · MODO VIAJE 360
+ * Navegación conectada con OpenStreetMap/Nominatim/OSRM.
+ * Requiere HTTPS, internet para calcular la ruta y permiso GPS.
+ */
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  let map, routeLayer, userMarker, watchId = null, routeSteps = [], routeCoords = [], nextStep = 0;
+  let lastAlertAt = 0, lastPosition = null, lastRestReminder = 0, tripStartedAt = 0;
+  let active = false, leafletLoading = null;
+
+  const style = document.createElement("style");
+  style.textContent = `
+    .trip360-panel{margin:20px 0;padding:17px;border:1px solid rgba(57,229,237,.35);border-radius:18px;background:linear-gradient(145deg,rgba(9,31,51,.98),rgba(3,13,27,.98))}
+    .trip360-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.trip360-kicker{display:block;color:#65e5e9;font-size:9px;font-weight:800;letter-spacing:1.5px}.trip360-head h3{margin:5px 0;color:#f0fcff;font-size:17px}.trip360-pill{padding:7px 10px;border:1px solid rgba(57,229,237,.4);border-radius:30px;color:#72f0e5;font-size:9px;font-weight:800}
+    .trip360-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}.trip360-stat{padding:12px;border:1px solid rgba(57,229,237,.18);border-radius:11px;background:#061729}.trip360-stat small{display:block;color:#8eabba;font-size:9px}.trip360-stat strong{display:block;margin-top:4px;color:#effcff;font-size:17px}
+    .trip360-map{height:330px;min-height:280px;border:1px solid rgba(57,229,237,.3);border-radius:14px;overflow:hidden;background:#091827}.trip360-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.trip360-actions button{margin:0;min-height:46px}.trip360-guidance{margin:12px 0;padding:14px;border-left:3px solid #35dce5;border-radius:9px;background:rgba(27,91,111,.2);color:#e9fbff;font-size:13px;line-height:1.5}.trip360-note{color:#a9c3d2;font-size:10px;line-height:1.5}.trip360-danger{color:#ffb6a9}.trip360-panel button:disabled{opacity:.45}
+    @media(max-width:420px){.trip360-map{height:290px}.trip360-head{align-items:flex-start}.trip360-grid{gap:7px}}
+  `;
+  document.head.appendChild(style);
+
+  function say(message) {
+    const box = $("trip360Guidance");
+    if (box) box.textContent = message;
+    if ("speechSynthesis" in window && message) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(message);
+      utterance.lang = "es-CL"; utterance.rate = 0.94;
+      window.speechSynthesis.speak(utterance);
+    }
+  }
+  function distance(a,b) {
+    const r=6371000,rad=v=>v*Math.PI/180, dLat=rad(b[0]-a[0]),dLon=rad(b[1]-a[1]);
+    const h=Math.sin(dLat/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLon/2)**2;
+    return 2*r*Math.asin(Math.sqrt(h));
+  }
+  async function loadLeaflet() {
+    if (window.L) return;
+    if (leafletLoading) return leafletLoading;
+    leafletLoading = new Promise((resolve,reject)=>{
+      const css=document.createElement("link");css.rel="stylesheet";css.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";document.head.appendChild(css);
+      const script=document.createElement("script");script.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+      script.onload=resolve;script.onerror=()=>reject(new Error("No se pudo cargar el mapa. Revisa tu conexión."));document.head.appendChild(script);
+    });
+    return leafletLoading;
+  }
+  async function geocode(query) {
+    const url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=cl&q="+encodeURIComponent(query+", Chile");
+    const response=await fetch(url,{headers:{"Accept":"application/json"}});
+    if(!response.ok) throw new Error("No se pudo buscar "+query+".");
+    const rows=await response.json();
+    if(!rows.length) throw new Error("No encontramos: "+query+". Prueba con ciudad o dirección más precisa.");
+    return [Number(rows[0].lat),Number(rows[0].lon)];
+  }
+  function formatDistance(m) { return m>=1000?(m/1000).toFixed(1)+" km":Math.round(m)+" m"; }
+  function setStatus(text) { const el=$("trip360Status"); if(el)el.textContent=text; }
+
+  async function calculateRoute() {
+    const origin=$("tripOrigin")?.value.trim(), destination=$("tripDestination")?.value.trim();
+    if(!origin||!destination){say("Completa el origen y el destino en el formulario del viaje.");return;}
+    const button=$("trip360Calculate");button.disabled=true;setStatus("Buscando origen y destino...");
+    try {
+      const [a,b]=await Promise.all([geocode(origin),geocode(destination)]);
+      setStatus("Calculando recorrido...");
+      const url="https://router.project-osrm.org/route/v1/driving/"+a[1]+","+a[0]+";"+b[1]+","+b[0]+"?overview=full&geometries=geojson&steps=true&alternatives=true";
+      const response=await fetch(url);if(!response.ok)throw new Error("No se pudo calcular la ruta.");
+      const data=await response.json();if(data.code!=="Ok"||!data.routes?.length)throw new Error("No hay una ruta disponible entre esos puntos.");
+      const route=data.routes[0];routeCoords=route.geometry.coordinates.map(c=>[c[1],c[0]]);
+      routeSteps=route.legs.flatMap(leg=>leg.steps||[]).filter(s=>s.maneuver);
+      nextStep=0;
+      await loadLeaflet();
+      if(!map){map=L.map("trip360Map").setView(a,7);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);}
+      if(routeLayer)routeLayer.remove();
+      routeLayer=L.polyline(routeCoords,{color:"#21d6df",weight:6,opacity:.9}).addTo(map);
+      L.marker(a).addTo(map).bindPopup("Origen");L.marker(b).addTo(map).bindPopup("Destino");
+      map.fitBounds(routeLayer.getBounds(),{padding:[24,24]});setTimeout(()=>map.invalidateSize(),150);
+      $("trip360Distance").textContent=formatDistance(route.distance);
+      $("trip360Duration").textContent=Math.round(route.duration/60)+" min";
+      $("trip360Guidance").textContent="Ruta calculada. Revisa el trazado y completa la lista de seguridad antes de iniciar.";
+      $("trip360Start").disabled=false;setStatus("Ruta lista · datos de OpenStreetMap/OSRM · requiere internet.");
+    } catch(error){setStatus(error.message||"Error al calcular la ruta.");}
+    finally{button.disabled=false;}
+  }
+  function nearestRouteDistance(pos) {
+    if(!routeCoords.length)return Infinity;
+    let best=Infinity;
+    for(let i=0;i<routeCoords.length;i+=Math.max(1,Math.floor(routeCoords.length/250)))best=Math.min(best,distance(pos,routeCoords[i]));
+    return best;
+  }
+  function updatePosition(position) {
+    const pos=[position.coords.latitude,position.coords.longitude];lastPosition=pos;
+    if(map){if(!userMarker)userMarker=L.circleMarker(pos,{radius:8,color:"#fff",weight:2,fillColor:"#21d6df",fillOpacity:1}).addTo(map);else userMarker.setLatLng(pos);}
+    const speed=position.coords.speed;
+    $("trip360Speed").textContent=speed==null?"—":Math.round(speed*3.6)+" km/h";
+    if(routeCoords.length){
+      const offRoute=nearestRouteDistance(pos);
+      if(offRoute>250&&Date.now()-lastAlertAt>45000){lastAlertAt=Date.now();say("Atención. Parece que te has alejado de la ruta. Detente en un lugar seguro para revisar el recorrido.");}
+      if(routeSteps.length&&nextStep<routeSteps.length){
+        const step=routeSteps[nextStep], loc=step.maneuver?.location;
+        if(loc&&distance(pos,[loc[1],loc[0]])<450){
+          const type=step.maneuver.type,mod=step.maneuver.modifier||"";
+          const phrase=type==="arrive"?"Has llegado a tu destino.":type==="roundabout"?"En la rotonda, toma la salida indicada.":type==="turn"||type==="continue"?"Continúa y "+(mod?("gira hacia "+mod):"sigue por la vía")+".": "Prepárate para la siguiente maniobra.";
+          say(phrase);nextStep++;
+        }
+      }
+    }
+    const elapsed=Date.now()-tripStartedAt;
+    if(elapsed>2*60*60*1000&&Date.now()-lastRestReminder>2*60*60*1000){lastRestReminder=Date.now();say("Llevas cerca de dos horas de viaje. Cuando sea seguro, considera hacer una pausa y descansar.");}
+  }
+  function startTrip() {
+    const checks=[...document.querySelectorAll("[data-trip-check]")];
+    const done=checks.length&&checks.every(c=>c.checked);
+    if(!done){say("Antes de iniciar, completa la revisión de seguridad. Marca cada punto solo después de comprobarlo.");return;}
+    if(!routeCoords.length){say("Primero calcula la ruta entre origen y destino.");return;}
+    if(!navigator.geolocation){say("Este dispositivo no ofrece GPS en el navegador.");return;}
+    if(!window.isSecureContext){say("El GPS requiere una conexión segura HTTPS.");return;}
+    watchId=navigator.geolocation.watchPosition(updatePosition,error=>{
+      const msg=error.code===1?"Permiso GPS denegado. Autoriza la ubicación en el navegador.":"No se pudo obtener GPS. Comprueba la señal y el permiso.";
+      setStatus(msg);
+    },{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+    active=true;tripStartedAt=Date.now();lastRestReminder=tripStartedAt;
+    $("trip360Start").disabled=true;$("trip360Stop").disabled=false;
+    setStatus("VIAJE ACTIVO · GPS EN SEGUIMIENTO");say("Modo Viaje 360 iniciado. Conduce con atención y sigue la señalización vial.");
+    if(map&&lastPosition)map.setView(lastPosition,15);
+  }
+  function stopTrip() {
+    if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+    watchId=null;active=false;
+    $("trip360Start").disabled=false;$("trip360Stop").disabled=true;
+    if("speechSynthesis"in window)window.speechSynthesis.cancel();
+    setStatus("Viaje detenido. El seguimiento GPS está apagado.");
+  }
+  function mount() {
+    const form=$("tripForm");if(!form||$("trip360Panel"))return;
+    const panel=document.createElement("section");panel.id="trip360Panel";panel.className="trip360-panel";
+    panel.innerHTML=`
+      <div class="trip360-head"><div><span class="trip360-kicker">RUTA 360 · NAVEGACIÓN ASISTIDA</span><h3>MODO VIAJE 360</h3></div><span class="trip360-pill">GPS EN VIVO</span></div>
+      <p class="trip360-note">Calcula una ruta conectada, revisa el mapa y activa el GPS. Las indicaciones por voz son asistenciales; no sustituyen la señalización ni la navegación certificada. Mantén el teléfono montado y no lo manipules mientras conduces.</p>
+      <div class="trip360-actions"><button id="trip360Calculate" class="secondary-button" type="button">CALCULAR RUTA</button><button id="trip360Start" class="primary-button" type="button" disabled>INICIAR VIAJE</button></div>
+      <div class="trip360-grid"><div class="trip360-stat"><small>DISTANCIA DE RUTA</small><strong id="trip360Distance">—</strong></div><div class="trip360-stat"><small>TIEMPO ESTIMADO</small><strong id="trip360Duration">—</strong></div><div class="trip360-stat"><small>VELOCIDAD GPS</small><strong id="trip360Speed">—</strong></div><div class="trip360-stat"><small>ESTADO</small><strong id="trip360State">LISTO</strong></div></div>
+      <div id="trip360Map" class="trip360-map" role="region" aria-label="Mapa de navegación del viaje"></div>
+      <div id="trip360Guidance" class="trip360-guidance" aria-live="polite">Completa origen y destino y calcula tu recorrido.</div>
+      <div class="trip360-actions"><button id="trip360Stop" class="sos-button" type="button" disabled>DETENER VIAJE</button><button id="trip360Recenter" class="secondary-button" type="button">CENTRAR GPS</button></div>
+      <p id="trip360Status" class="trip360-note" role="status" aria-live="polite">Esperando que calcules una ruta.</p>
+      <p class="trip360-note trip360-danger">La navegación y alertas necesitan internet y pueden perder precisión o cobertura. El GPS del navegador puede detenerse si el sistema suspende la app en segundo plano. No es un sistema de seguridad certificado ni detecta automáticamente el estado de neumáticos o combustible.</p>`;
+    const submit=form.querySelector('button[type="submit"]');(submit?.parentNode||form).insertBefore(panel,submit||null);
+    $("trip360Calculate").addEventListener("click",calculateRoute);
+    $("trip360Start").addEventListener("click",startTrip);
+    $("trip360Stop").addEventListener("click",stopTrip);
+    $("trip360Recenter").addEventListener("click",()=>{if(map&&lastPosition)map.setView(lastPosition,16);else say("Todavía no hay una posición GPS.");});
+    window.addEventListener("pagehide",stopTrip);
+    document.querySelectorAll("[data-trip-check]").forEach(c=>c.addEventListener("change",()=>{const all=[...document.querySelectorAll("[data-trip-check]")];$("trip360Start").disabled=!all.length||!all.every(x=>x.checked)||!routeCoords.length;}));
+  }
+  const observer=new MutationObserver(mount);
+  document.addEventListener("DOMContentLoaded",()=>{const target=$("moduleContent")||document.body;observer.observe(target,{childList:true,subtree:true});mount();});
+})();
