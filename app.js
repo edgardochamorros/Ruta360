@@ -120,7 +120,13 @@ document.addEventListener("DOMContentLoaded", () => {
       <p>Comparte información útil y consulta reportes recientes de la comunidad en todo Chile.</p>
       <section class="alerts-console">
         <div class="alerts-topline"><strong>RED DE ALERTAS RUTA 360</strong><span>COMUNIDAD · CHILE</span></div>
-        <form id="roadReportForm" class="data-form alerts-form">
+        <section class="official-live-console">
+          <div class="official-live-heading"><div><h3>ALERTAS AUTOMÁTICAS OFICIALES</h3><p class="module-note">Emergencias viales informadas por el MOP · actualización automática cada 5 minutos mientras esta sección esté abierta.</p></div><button id="refreshOfficialAlerts" class="secondary-button" type="button">↻ ACTUALIZAR</button></div>
+          <p id="officialAlertsStatus" class="module-note" role="status" aria-live="polite">Conectando con la fuente oficial del MOP...</p>
+          <div id="officialRoadAlertsList" class="official-road-alerts-list"><div class="places-empty">Consultando emergencias viales oficiales...</div></div>
+          <small class="road-report-disclaimer">Fuente: Dirección de Vialidad · MOP. La publicación y actualización dependen de la institución. Confirma siempre las condiciones antes de viajar.</small>
+        </section>
+                <form id="roadReportForm" class="data-form alerts-form">
           <h3>PUBLICAR UNA ALERTA</h3>
           <label for="reportCategory">Tipo de alerta</label>
           <select id="reportCategory" required>
@@ -718,6 +724,54 @@ document.addEventListener("DOMContentLoaded", () => {
     }));
   }
 
+  // ALERTAS OFICIALES AUTOMÁTICAS · servicio público ArcGIS del MOP
+  const MOP_ROAD_ALERTS_URL = "https://rest-sit.mop.gob.cl/arcgis/rest/services/IDE_MOP/INFRA_MOP_ONEMI/MapServer/0/query";
+  function officialDate(value){
+    if(value===null||value===undefined||value==="")return "Fecha no informada";
+    const d=new Date(Number(value));return Number.isNaN(d.getTime())?"Fecha no informada":d.toLocaleString("es-CL",{dateStyle:"short",timeStyle:"short"});
+  }
+  async function loadOfficialRoadAlerts(){
+    const list=$("officialRoadAlertsList"),status=$("officialAlertsStatus"),button=$("refreshOfficialAlerts");
+    if(!list||!status)return;
+    if(button)button.disabled=true;
+    status.textContent="Consultando registros oficiales del MOP...";
+    try{
+      const params=new URLSearchParams({
+        where:"1=1",
+        outFields:"OBJECTID,ESTADO,DIRECCION,FECHA_INGRESO,FECHA_EMERGENCIA,RESUMEN_EMERGENCIA,NIVEL_DE_GRAVEDAD,DESCRIPCION_DETALLADA,CAMINO,NOMBRE_CAMINO,REGION,KM_INICIO_SEGMENTO,KM_FIN_SEGMENTO,TRANSITO,RESTRICCION",
+        returnGeometry:"true",outSR:"4326",orderByFields:"FECHA_INGRESO DESC",resultRecordCount:"100",f:"json"
+      });
+      const response=await fetch(MOP_ROAD_ALERTS_URL+"?"+params.toString(),{method:"GET",cache:"no-store",headers:{Accept:"application/json"}});
+      if(!response.ok)throw new Error("El servicio oficial respondió HTTP "+response.status);
+      const data=await response.json();
+      if(data.error)throw new Error(data.error.message||"Error del servicio geográfico del MOP");
+      const features=Array.isArray(data.features)?data.features:[];
+      if(!features.length){list.innerHTML='<div class="places-empty">La fuente oficial no está entregando emergencias viales para mostrar en este momento.</div>';status.textContent="Consulta completada · "+new Date().toLocaleTimeString("es-CL");return;}
+      list.innerHTML=features.map(feature=>{
+        const a=feature.attributes||{},g=feature.geometry||{};
+        const title=a.RESUMEN_EMERGENCIA||"Emergencia vial reportada por MOP";
+        const road=a.NOMBRE_CAMINO||a.CAMINO||"Camino no informado";
+        const km=(a.KM_INICIO_SEGMENTO!==null&&a.KM_INICIO_SEGMENTO!==undefined)?" · Km "+a.KM_INICIO_SEGMENTO+(a.KM_FIN_SEGMENTO&&a.KM_FIN_SEGMENTO!==a.KM_INICIO_SEGMENTO?"–"+a.KM_FIN_SEGMENTO:""):"";
+        const place=[road+km,a.REGION].filter(Boolean).join(" · ");
+        const desc=a.DESCRIPCION_DETALLADA||a.TRANSITO||a.RESTRICCION||"La institución no publicó una descripción adicional.";
+        const state=[a.ESTADO,a.NIVEL_DE_GRAVEDAD,a.TRANSITO,a.RESTRICCION].filter(Boolean).join(" · ");
+        const x=Number(g.x),y=Number(g.y),map=(Number.isFinite(x)&&Number.isFinite(y))?"https://www.google.com/maps?q="+y+","+x:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(road+" "+(a.REGION||"Chile"));
+        return '<article class="road-report-card official-road-card"><div class="road-report-head"><span class="road-report-icon">🏛️</span><div><strong>'+escapeTripText(title)+'</strong><small>MOP · Emergencia oficial · '+officialDate(a.FECHA_EMERGENCIA||a.FECHA_INGRESO)+'</small></div><span class="official-source-tag">OFICIAL</span></div><p class="road-report-place">'+escapeTripText(place)+'</p><p class="road-report-description">'+escapeTripText(desc)+'</p>'+(state?'<small class="road-report-disclaimer">'+escapeTripText(state)+'</small>':'')+'<a href="'+map+'" target="_blank" rel="noopener noreferrer">VER UBICACIÓN EN MAPA ↗</a></article>';
+      }).join("");
+      status.textContent=features.length+" registros recibidos desde el servicio del MOP · última consulta "+new Date().toLocaleTimeString("es-CL");
+    }catch(error){
+      list.innerHTML='<div class="places-empty">No fue posible conectar con la fuente automática del MOP: '+escapeTripText(error.message||"Error de conexión")+'. Puedes reintentar o consultar el enlace institucional.</div>';
+      status.textContent="Fuente automática temporalmente no disponible. Los reportes comunitarios siguen funcionando.";
+    }finally{if(button)button.disabled=false;}
+  }
+  function initializeOfficialRoadAlerts(){
+    const button=$("refreshOfficialAlerts");if(!button||button.dataset.ready)return;button.dataset.ready="1";
+    button.addEventListener("click",loadOfficialRoadAlerts);
+    if(window.__ruta360OfficialAlertsTimer)clearInterval(window.__ruta360OfficialAlertsTimer);
+    loadOfficialRoadAlerts();
+    window.__ruta360OfficialAlertsTimer=setInterval(()=>{if($("officialRoadAlertsList"))loadOfficialRoadAlerts();},5*60*1000);
+  }
+
   // ALERTAS EN CARRETERA · reportes comunitarios en Supabase
   const REPORT_TYPES = {
     accident:["🚑","Accidente / emergencia"],hazard:["⚠️","Peligro en la vía"],vehicle:["🚗","Vehículo detenido"],congestion:["🚦","Congestión"],closure:["⛔","Corte / camino cerrado"],works:["🚧","Trabajos / desvío"],weather:["🌧️","Clima / visibilidad"],road:["🛣️","Daño en calzada"],services:["⛽","Servicios / asistencia"],official:["🛂","Aviso oficial de fiscalización"],other:["📢","Otro aviso vial"]
@@ -833,7 +887,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (key === "radio") initializeRadio();
     if (key === "asistencia") initializeAssistance();
     if (key === "lugares") initializePlaces();
-    if (key === "reportes") initializeRoadReports();
+    if (key === "reportes") { initializeOfficialRoadAlerts(); initializeRoadReports(); }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
