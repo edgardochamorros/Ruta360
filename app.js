@@ -133,7 +133,7 @@ document.addEventListener("DOMContentLoaded", () => {
       </section>
       <section class="data-form" aria-labelledby="sosContactsTitle">
         <h3 id="sosContactsTitle">CONTACTOS DE EMERGENCIA</h3>
-        <p>Agrega personas que hayan aceptado recibir avisos si activas SOS. Sus datos quedan privados en tu cuenta.</p>
+        <p>Agrega personas que hayan aceptado recibir avisos si activas SOS. Sus datos quedan privados en tu cuenta. Para que reciban notificación push, escribe el mismo correo con el que usarán su cuenta RUTA 360; además deberán instalar o abrir la app y activar las notificaciones en su teléfono.</p>
         <form id="sosContactForm">
           <label for="sosContactName">Nombre</label><input id="sosContactName" maxlength="120" required placeholder="Nombre de la persona">
           <label for="sosContactRelation">Relación</label><input id="sosContactRelation" maxlength="60" placeholder="Ej. Pareja, familiar, amistad">
