@@ -25,6 +25,21 @@ document.addEventListener("DOMContentLoaded", () => {
           <input id="tripDestination" maxlength="120" placeholder="Ciudad o dirección de llegada" required>
           <label for="tripDate">Fecha de salida (opcional)</label>
           <input id="tripDate" type="date">
+          <section class="info-tile" style="margin:14px 0">
+            <strong>RADIO DE ALERTAS DEL VIAJE</strong>
+            <p>Elige cómo quieres recibir alertas cercanas antes de salir.</p>
+            <label for="tripAlertRadiusMode">Modo de selección</label>
+            <select id="tripAlertRadiusMode">
+              <option value="auto">AUTOMÁTICO · según la zona</option>
+              <option value="manual">MANUAL · yo elijo</option>
+            </select>
+            <label for="tripAlertRadiusManual">Radio manual</label>
+            <select id="tripAlertRadiusManual">
+              <option value="4">4 kilómetros</option>
+              <option value="10">10 kilómetros</option>
+            </select>
+            <small id="tripAlertRadiusHelp">Automático: 4 km en zonas muy pobladas y 10 km en zonas abiertas o rurales.</small>
+          </section>
           <label for="tripNotes">Notas y paradas (opcional)</label>
           <textarea id="tripNotes" rows="3" maxlength="1000" placeholder="Paradas, combustible, observaciones..."></textarea>
           <button class="primary-button" type="submit">GUARDAR VIAJE</button>
@@ -254,6 +269,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const form = $("tripForm");
     if (!form || form.dataset.ready === "true") return;
     form.dataset.ready = "true";
+    const radiusMode=$("tripAlertRadiusMode"),radiusManual=$("tripAlertRadiusManual"),radiusHelp=$("tripAlertRadiusHelp");
+    const savedRadius=getRoadAlertRadiusPreference();
+    if(radiusMode)radiusMode.value=savedRadius.mode;
+    if(radiusManual)radiusManual.value=String(savedRadius.manualKm);
+    const updateRadiusChoice=()=>{
+      const pref=saveRoadAlertRadiusPreference({mode:radiusMode?.value||"auto",manualKm:radiusManual?.value||4});
+      if(radiusManual)radiusManual.disabled=pref.mode!=="manual";
+      if(radiusHelp)radiusHelp.textContent=pref.mode==="auto"?"Automático: 4 km en zonas muy pobladas y 10 km en zonas abiertas o rurales.":"Modo manual: se utilizará el radio de "+pref.manualKm+" km en cualquier zona.";
+      roadAlertsCenter=null;
+    };
+    radiusMode?.addEventListener("change",updateRadiusChoice);
+    radiusManual?.addEventListener("change",updateRadiusChoice);
+    updateRadiusChoice();
     form.addEventListener("submit", async event => {
       event.preventDefault();
       const feedback = $("tripFeedback");
@@ -737,6 +765,21 @@ document.addEventListener("DOMContentLoaded", () => {
     const a=Math.sin(dLat/2)**2+Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;
     return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
   }
+  const ROAD_ALERT_RADIUS_PREF_KEY="ruta360_alert_radius_preference";
+  function getRoadAlertRadiusPreference(){
+    try{return JSON.parse(localStorage.getItem(ROAD_ALERT_RADIUS_PREF_KEY)||'{"mode":"auto","manualKm":4}');}
+    catch(error){return {mode:"auto",manualKm:4};}
+  }
+  function saveRoadAlertRadiusPreference(pref){
+    const clean={mode:pref.mode==="manual"?"manual":"auto",manualKm:Number(pref.manualKm)===10?10:4};
+    try{localStorage.setItem(ROAD_ALERT_RADIUS_PREF_KEY,JSON.stringify(clean));}catch(error){}
+    return clean;
+  }
+  function applyRoadAlertRadiusPreference(center){
+    const pref=getRoadAlertRadiusPreference();
+    if(pref.mode==="manual")return {...center,radiusKm:pref.manualKm,zoneLabel:"selección manual"};
+    return center;
+  }
   async function classifyRoadAlertsZone(lat,lon){
     const query='[out:json][timeout:12];nwr(around:1000,'+lat+','+lon+')["building"];out count;';
     try{
@@ -756,14 +799,14 @@ document.addEventListener("DOMContentLoaded", () => {
     return {radius:4,label:"densidad no confirmada · radio preventivo"};
   }
   async function ensureRoadAlertsRadius(force=false){
-    if(roadAlertsCenter&&!force&&Date.now()-roadAlertsCenter.timestamp<120000)return roadAlertsCenter;
+    if(roadAlertsCenter&&!force&&Date.now()-roadAlertsCenter.timestamp<120000)return applyRoadAlertRadiusPreference(roadAlertsCenter);
     if(roadAlertsLocationPromise&&!force)return roadAlertsLocationPromise;
     roadAlertsLocationPromise=new Promise((resolve,reject)=>{
       if(!navigator.geolocation){reject(new Error("Tu navegador no permite obtener ubicación GPS."));return;}
       navigator.geolocation.getCurrentPosition(async pos=>{
         const zone=await classifyRoadAlertsZone(pos.coords.latitude,pos.coords.longitude);
         roadAlertsCenter={latitude:pos.coords.latitude,longitude:pos.coords.longitude,radiusKm:zone.radius,zoneLabel:zone.label,timestamp:Date.now()};
-        resolve(roadAlertsCenter);
+        resolve(applyRoadAlertRadiusPreference(roadAlertsCenter));
       },err=>reject(new Error(err.code===1?"Permiso de ubicación denegado. Activa el GPS para ver alertas cercanas.":"No se pudo obtener tu ubicación. Activa el GPS e inténtalo nuevamente.")),{enableHighAccuracy:true,timeout:15000,maximumAge:120000});
     }).finally(()=>{roadAlertsLocationPromise=null;});
     return roadAlertsLocationPromise;
