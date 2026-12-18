@@ -1,38 +1,36 @@
 
 /* =====================================
    EN RUTA - RUTA 360
-   CONEXIÓN CON SUPABASE
+   CONEXIÓN SUPABASE
 ===================================== */
 
-// CONFIGURACIÓN DEL PROYECTO
-const SUPABASE_URL = "https://https://ruta360-nu.vercel.app";
+const SUPABASE_URL = "https://pmhrctvhglccrveascde.supabase.co";
 
-const SUPABASE_ANON_KEY = "sb_publishable_1W2q6dMTHd77Ux2xUU1c-Q_MVLXQav6"
+const SUPABASE_ANON_KEY = "sb_publishable_1W2q6dMTHd77Ux2xUU1c-Q_MVLXQav6";
 
-// CLIENTE SUPABASE
+// Crear cliente
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_ANON_KEY
 );
 
-// COMPROBAR CONEXIÓN
+// Comprobar conexión
 async function comprobarConexion() {
   try {
     const { data, error } = await supabaseClient.auth.getSession();
 
     if (error) throw error;
 
-    console.log("EN RUTA: conexión con Supabase preparada.");
+    console.log("EN RUTA: Supabase conectado correctamente.");
 
     return true;
-
   } catch (error) {
-    console.error("Error de conexión:", error.message);
+    console.error("Error Supabase:", error.message);
     return false;
   }
 }
 
-// REGISTRAR USUARIO
+// Registrar usuario
 async function registrarUsuario(email, password) {
   const { data, error } = await supabaseClient.auth.signUp({
     email,
@@ -40,11 +38,10 @@ async function registrarUsuario(email, password) {
   });
 
   if (error) throw error;
-
   return data;
 }
 
-// INICIAR SESIÓN
+// Iniciar sesión
 async function iniciarSesion(email, password) {
   const { data, error } = await supabaseClient.auth.signInWithPassword({
     email,
@@ -52,29 +49,25 @@ async function iniciarSesion(email, password) {
   });
 
   if (error) throw error;
-
   return data;
 }
 
-// CERRAR SESIÓN
+// Cerrar sesión
 async function cerrarSesion() {
   const { error } = await supabaseClient.auth.signOut();
 
   if (error) throw error;
-
-  return true;
 }
 
-// OBTENER USUARIO ACTUAL
+// Obtener usuario
 async function obtenerUsuario() {
   const { data, error } = await supabaseClient.auth.getUser();
 
   if (error) throw error;
-
   return data.user;
 }
 
-// EXPORTAR FUNCIONES PARA LA APLICACIÓN
+// Acceso global
 window.RUTA360 = {
   supabase: supabaseClient,
   comprobarConexion,
@@ -84,4 +77,4 @@ window.RUTA360 = {
   obtenerUsuario
 };
 
-console.log("RUTA 360: módulo Supabase cargado.");
+console.log("EN RUTA: módulo Supabase cargado.");
