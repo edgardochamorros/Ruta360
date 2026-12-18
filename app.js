@@ -122,7 +122,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const { latitude, longitude } = position.coords;
         document.querySelectorAll("[data-map]").forEach(link => {
           const query = encodeURIComponent(link.dataset.map);
-          link.href = "https://www.google.com/maps/search/?api=1&query=" + query + "&query_place_id=&center=" + latitude + "," + longitude;
+          link.href = "https://www.google.com/maps/search/?api=1&query=" + query + "%20cerca%20de%20" + latitude + "," + longitude;
         });
         status.textContent = "Ubicación obtenida. Abre una categoría para ver resultados cercanos en Google Maps.";
         button.textContent = "✓ UBICACIÓN LISTA";
