@@ -14,7 +14,7 @@
     .trip360-panel{margin:20px 0;padding:17px;border:1px solid rgba(57,229,237,.35);border-radius:18px;background:linear-gradient(145deg,rgba(9,31,51,.98),rgba(3,13,27,.98))}
     .trip360-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.trip360-kicker{display:block;color:#65e5e9;font-size:9px;font-weight:800;letter-spacing:1.5px}.trip360-head h3{margin:5px 0;color:#f0fcff;font-size:17px}.trip360-pill{padding:7px 10px;border:1px solid rgba(57,229,237,.4);border-radius:30px;color:#72f0e5;font-size:9px;font-weight:800}
     .trip360-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}.trip360-stat{padding:12px;border:1px solid rgba(57,229,237,.18);border-radius:11px;background:#061729}.trip360-stat small{display:block;color:#8eabba;font-size:9px}.trip360-stat strong{display:block;margin-top:4px;color:#effcff;font-size:17px}
-    .trip360-map{height:330px;min-height:280px;border:1px solid rgba(57,229,237,.3);border-radius:14px;overflow:hidden;background:#091827}.trip360-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.trip360-actions button{margin:0;min-height:46px}.trip360-guidance{margin:12px 0;padding:14px;border-left:3px solid #35dce5;border-radius:9px;background:rgba(27,91,111,.2);color:#e9fbff;font-size:13px;line-height:1.5}.trip360-note{color:#a9c3d2;font-size:10px;line-height:1.5}.trip360-danger{color:#ffb6a9}.trip360-panel button:disabled{opacity:.45}
+    .trip360-map{height:330px;min-height:280px;border:1px solid rgba(57,229,237,.3);border-radius:14px;overflow:hidden;background:#091827}.trip360-map:fullscreen{width:100vw;height:100dvh;min-height:100dvh;border:0;border-radius:0;background:#061321}.trip360-map:-webkit-full-screen{width:100vw;height:100vh;min-height:100vh;border:0;border-radius:0;background:#061321}.trip360-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.trip360-actions button{margin:0;min-height:46px}.trip360-guidance{margin:12px 0;padding:14px;border-left:3px solid #35dce5;border-radius:9px;background:rgba(27,91,111,.2);color:#e9fbff;font-size:13px;line-height:1.5}.trip360-note{color:#a9c3d2;font-size:10px;line-height:1.5}.trip360-danger{color:#ffb6a9}.trip360-panel button:disabled{opacity:.45}
     @media(max-width:420px){.trip360-map{height:290px}.trip360-head{align-items:flex-start}.trip360-grid{gap:7px}}
   `;
   document.head.appendChild(style);
@@ -73,7 +73,7 @@
       if(routeLayer)routeLayer.remove();
       routeLayer=L.polyline(routeCoords,{color:"#21d6df",weight:6,opacity:.9}).addTo(map);
       L.marker(a).addTo(map).bindPopup("Origen");L.marker(b).addTo(map).bindPopup("Destino");
-      map.fitBounds(routeLayer.getBounds(),{padding:[24,24]});setTimeout(()=>map.invalidateSize(),150);
+      map.fitBounds(routeLayer.getBounds(),{padding:[24,24]});setTimeout(()=>map.invalidateSize(true),150);setTimeout(()=>map.invalidateSize(true),650);
       $("trip360Distance").textContent=formatDistance(route.distance);
       $("trip360Duration").textContent=Math.round(route.duration/60)+" min";
       $("trip360Guidance").textContent="Ruta calculada. Revisa el trazado y completa la lista de seguridad antes de iniciar.";
@@ -165,6 +165,7 @@
       <div id="trip360Map" class="trip360-map" role="region" aria-label="Mapa de navegación del viaje"></div>
       <div id="trip360Guidance" class="trip360-guidance" aria-live="polite">Completa origen y destino y calcula tu recorrido.</div>
       <div class="trip360-actions"><button id="trip360Stop" class="sos-button" type="button" disabled>DETENER VIAJE</button><button id="trip360Recenter" class="secondary-button" type="button">CENTRAR GPS</button></div>
+      <div class="trip360-actions"><button id="trip360Fullscreen" class="secondary-button" type="button">⛶ PANTALLA COMPLETA</button></div>
       <p id="trip360Status" class="trip360-note" role="status" aria-live="polite">Esperando que calcules una ruta.</p>
       <p class="trip360-note trip360-danger">La navegación y alertas necesitan internet y pueden perder precisión o cobertura. El GPS del navegador puede detenerse si el sistema suspende la app en segundo plano. No es un sistema de seguridad certificado ni detecta automáticamente el estado de neumáticos o combustible.</p>`;
     const submit=form.querySelector('button[type="submit"]');(submit?.parentNode||form).insertBefore(panel,submit||null);
@@ -178,7 +179,19 @@
     $("trip360Calculate").addEventListener("click",calculateRoute);
     $("trip360Start").addEventListener("click",startTrip);
     $("trip360Stop").addEventListener("click",stopTrip);
-    $("trip360Recenter").addEventListener("click",()=>{if(map&&lastPosition)map.setView(lastPosition,16);else say("Todavía no hay una posición GPS.");});
+    $("trip360Recenter").addEventListener("click",()=>{if(map&&lastPosition){map.setView(lastPosition,16);map.invalidateSize(true);}else say("Todavía no hay una posición GPS.");});
+    $("trip360Fullscreen").addEventListener("click",async()=>{
+      const mapElement=$("trip360Map");
+      try{
+        if(document.fullscreenElement===mapElement){await document.exitFullscreen();}
+        else if(mapElement.requestFullscreen){await mapElement.requestFullscreen();}
+        else if(mapElement.webkitRequestFullscreen){mapElement.webkitRequestFullscreen();}
+        else{say("La pantalla completa no está disponible en este navegador.");return;}
+        setTimeout(()=>{if(map)map.invalidateSize(true);},250);
+      }catch(error){say("No se pudo ampliar el mapa. Prueba girar el teléfono o usar el navegador en pantalla completa.");}
+    });
+    document.addEventListener("fullscreenchange",()=>setTimeout(()=>{if(map)map.invalidateSize(true);},250));
+    window.addEventListener("resize",()=>{if(map)setTimeout(()=>map.invalidateSize(true),200);});
     window.addEventListener("pagehide",stopTrip);
     document.querySelectorAll("[data-trip-check]").forEach(c=>c.addEventListener("change",()=>{const all=[...document.querySelectorAll("[data-trip-check]")];$("trip360Start").disabled=!all.length||!all.every(x=>x.checked)||!routeCoords.length;}));
     if(pendingSavedTrip){const saved=pendingSavedTrip;pendingSavedTrip=null;loadSavedTrip(saved);}
