@@ -13,9 +13,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const modules = {
     viajes: { icon: "🧭", title: "Rutas y viajes", html: `
-      <p>Planifica tus recorridos y guarda tus viajes en tu cuenta.</p>
+      <p>Selecciona uno de tus recorridos guardados para preparar e iniciar tu viaje.</p>
       <div id="tripsModule">
-        <form id="tripForm" class="trip-form">
+        <form id="tripForm" class="trip-form" hidden>
           <h3>PLANIFICAR UN VIAJE</h3>
           <section class="trip-ready-panel" aria-labelledby="tripReadyTitle">
             <div class="trip-ready-heading">
@@ -87,8 +87,8 @@ document.addEventListener("DOMContentLoaded", () => {
           <button class="primary-button" type="submit">GUARDAR VIAJE</button>
           <p id="tripFeedback" class="module-note" role="status" aria-live="polite"></p>
         </form>
-        <div class="trips-list">
-          <h3>MIS VIAJES GUARDADOS</h3>
+        <div class="trips-list" id="savedTripsScreen">
+          <h3>¿QUÉ VIAJE VAS A REALIZAR?</h3>
           <div id="tripsList"><p class="module-note">Cargando tus viajes...</p></div>
         </div>
       </div>` },
@@ -452,6 +452,9 @@ document.addEventListener("DOMContentLoaded", () => {
           if (error) throw error;
           openModule("viajes");
           requestAnimationFrame(() => {
+            const form=$("tripForm"), savedScreen=$("savedTripsScreen");
+            if(form) form.hidden=false;
+            if(savedScreen) savedScreen.hidden=true;
             if (window.RUTA360TripMode?.loadSavedTrip) window.RUTA360TripMode.loadSavedTrip(trip);
             else $("tripFeedback").textContent = "El módulo de navegación todavía está cargando. Vuelve a pulsar el viaje.";
           });
