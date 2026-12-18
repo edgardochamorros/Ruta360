@@ -561,6 +561,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const sosButton=$('sendSosButton'),sosStatus=$('sosStatus'),sosShareTargets=$('sosShareTargets');
     sosButton?.addEventListener('click',async()=>{
+      // Solicitar permiso mientras el clic del usuario sigue activo.
+      let sosNotificationPermission=Promise.resolve('denied');
+      if('Notification' in window){
+        sosNotificationPermission=Notification.permission==='default'?Notification.requestPermission():Promise.resolve(Notification.permission);
+      }
       if(!navigator.geolocation){sosStatus.textContent='Este navegador no permite obtener GPS. Llama directamente a emergencias.';return;}
       sosButton.disabled=true;sosStatus.textContent='Solicitando ubicación GPS...';
       try{
@@ -572,6 +577,22 @@ document.addEventListener("DOMContentLoaded", () => {
         const mapsUrl='https://maps.google.com/?q='+lat+','+lon;
         const {data:eventRow,error:insertError}=await window.RUTA360.supabase.from('emergency_events').insert({user_id:auth.data.user.id,latitude:lat,longitude:lon,accuracy_m:Math.round(accuracy),event_type:'sos'}).select('id').single();
         if(insertError)throw insertError;
+        // Aviso local de alta prioridad: aparece fuera de RUTA 360 si el sistema lo permite.
+        try{
+          const permission=await sosNotificationPermission;
+          if(permission==='granted' && 'serviceWorker' in navigator){
+            const registration=await navigator.serviceWorker.ready;
+            await registration.showNotification('🆘 RUTA 360 · EMERGENCIA SOS',{
+              body:'Emergencia activada. Pincha aquí para ver la ficha médica.',
+              icon:'./icon-192.png',badge:'./icon-192.png',
+              tag:'ruta360-emergency-sos',renotify:true,requireInteraction:true,
+              vibrate:[300,120,300,120,600],
+              data:{url:new URL('/?sosFicha=1',window.location.origin).href}
+            });
+          }else if(permission!=='granted'){
+            console.info('RUTA 360: permiso de notificaciones no concedido.');
+          }
+        }catch(notificationError){console.warn('No se pudo mostrar la notificación SOS:',notificationError);}
         let profile={};let contacts=[];
         try{profile=await readDriverProfile();}catch(_){}
         try{const result=await window.RUTA360.supabase.from('emergency_contacts').select('name,relationship,phone,email').eq('consent_confirmed',true);if(result.error)throw result.error;contacts=result.data||[];}catch(contactError){console.warn('RUTA 360 contactos SOS:',contactError);}
@@ -1226,6 +1247,11 @@ document.addEventListener("DOMContentLoaded", () => {
     appScreen.hidden = false;
     $("sessionStatus").textContent = user?.email ? user.email.toUpperCase() : "SESIÓN ACTIVA";
     showHome();
+    // Al tocar la notificación, volver directamente a la ficha SOS después de autenticar.
+    if(new URLSearchParams(window.location.search).get("sosFicha")==="1"){
+      openModule("emergencia");
+      window.history.replaceState({},document.title,window.location.pathname);
+    }
   }
 
   function showAuth() {
