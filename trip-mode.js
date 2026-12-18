@@ -77,7 +77,7 @@
       $("trip360Distance").textContent=formatDistance(route.distance);
       $("trip360Duration").textContent=Math.round(route.duration/60)+" min";
       $("trip360Guidance").textContent="Ruta calculada. Revisa el trazado y completa la lista de seguridad antes de iniciar.";
-      $("trip360Start").disabled=false;setStatus("Ruta lista · datos de OpenStreetMap/OSRM · requiere internet.");
+      const allChecks=[...document.querySelectorAll("[data-trip-check]")];$("trip360Start").disabled=!allChecks.length||!allChecks.every(x=>x.checked);setStatus("Ruta lista · datos de OpenStreetMap/OSRM · requiere internet.");
     } catch(error){setStatus(error.message||"Error al calcular la ruta.");}
     finally{button.disabled=false;}
   }
