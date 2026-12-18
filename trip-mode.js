@@ -7,7 +7,8 @@
   const $ = id => document.getElementById(id);
   let map, routeLayer, userMarker, watchId = null, routeSteps = [], routeCoords = [], nextStep = 0;
   let lastAlertAt = 0, lastPosition = null, lastRestReminder = 0, tripStartedAt = 0;
-  let active = false, leafletLoading = null;
+  let active = false, leafletLoading = null, rotateLoading = null;
+  let lastHeading = null, lastFollowAt = 0;
 
   const style = document.createElement("style");
   style.textContent = `
@@ -35,14 +36,23 @@
     return 2*r*Math.asin(Math.sqrt(h));
   }
   async function loadLeaflet() {
-    if (window.L) return;
-    if (leafletLoading) return leafletLoading;
-    leafletLoading = new Promise((resolve,reject)=>{
-      const css=document.createElement("link");css.rel="stylesheet";css.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";document.head.appendChild(css);
-      const script=document.createElement("script");script.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-      script.onload=resolve;script.onerror=()=>reject(new Error("No se pudo cargar el mapa. Revisa tu conexión."));document.head.appendChild(script);
-    });
-    return leafletLoading;
+    if (!window.L) {
+      if (!leafletLoading) leafletLoading = new Promise((resolve,reject)=>{
+        const css=document.createElement("link");css.rel="stylesheet";css.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";document.head.appendChild(css);
+        const script=document.createElement("script");script.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+        script.onload=resolve;script.onerror=()=>reject(new Error("No se pudo cargar el mapa. Revisa tu conexión."));document.head.appendChild(script);
+      });
+      await leafletLoading;
+    }
+    if (!window.L.Map.prototype.setBearing) {
+      if (!rotateLoading) rotateLoading = new Promise((resolve,reject)=>{
+        const script=document.createElement("script");
+        script.src="https://unpkg.com/leaflet-rotate@0.6.2/dist/leaflet-rotate.js";
+        script.onload=resolve;script.onerror=()=>reject(new Error("No se pudo activar la orientación del mapa."));
+        document.head.appendChild(script);
+      });
+      await rotateLoading;
+    }
   }
   async function geocode(query) {
     const url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=cl&q="+encodeURIComponent(query+", Chile");
@@ -69,7 +79,7 @@
       routeSteps=route.legs.flatMap(leg=>leg.steps||[]).filter(s=>s.maneuver);
       nextStep=0;
       await loadLeaflet();
-      if(!map){map=L.map("trip360Map").setView(a,7);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);}
+      if(!map){map=L.map("trip360Map",{rotate:true,bearing:0,rotateControl:false}).setView(a,7);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);}
       if(routeLayer)routeLayer.remove();
       routeLayer=L.polyline(routeCoords,{color:"#21d6df",weight:6,opacity:.9}).addTo(map);
       L.marker(a).addTo(map).bindPopup("Origen");L.marker(b).addTo(map).bindPopup("Destino");
@@ -87,10 +97,40 @@
     for(let i=0;i<routeCoords.length;i+=Math.max(1,Math.floor(routeCoords.length/250)))best=Math.min(best,distance(pos,routeCoords[i]));
     return best;
   }
+  function bearingBetween(a,b) {
+    const rad=v=>v*Math.PI/180, deg=v=>v*180/Math.PI;
+    const p1=rad(a[0]),p2=rad(b[0]),dl=rad(b[1]-a[1]);
+    const y=Math.sin(dl)*Math.cos(p2);
+    const x=Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl);
+    return (deg(Math.atan2(y,x))+360)%360;
+  }
+  function smoothAngle(from,to) {
+    if(from===null)return to;
+    const delta=((to-from+540)%360)-180;
+    return (from+delta*.28+360)%360;
+  }
   function updatePosition(position) {
-    const pos=[position.coords.latitude,position.coords.longitude];lastPosition=pos;
-    if(map){if(!userMarker)userMarker=L.circleMarker(pos,{radius:8,color:"#fff",weight:2,fillColor:"#21d6df",fillOpacity:1}).addTo(map);else userMarker.setLatLng(pos);}
+    const pos=[position.coords.latitude,position.coords.longitude];
+    const previous=lastPosition;
+    lastPosition=pos;
     const speed=position.coords.speed;
+    const speedMps=Number.isFinite(speed)?speed:0;
+    let heading=Number.isFinite(position.coords.heading)&&position.coords.heading!==null?position.coords.heading:null;
+    if(speedMps>1.8) {
+      if(heading===null&&previous&&distance(previous,pos)>4)heading=bearingBetween(previous,pos);
+      if(heading!==null) {
+        lastHeading=smoothAngle(lastHeading,heading);
+        if(map&&typeof map.setBearing==="function")map.setBearing(-lastHeading,{animate:true,duration:.35});
+      }
+    }
+    if(map){
+      if(!userMarker)userMarker=L.circleMarker(pos,{radius:8,color:"#fff",weight:2,fillColor:"#21d6df",fillOpacity:1}).addTo(map);
+      else userMarker.setLatLng(pos);
+      if(active&&Date.now()-lastFollowAt>700) {
+        lastFollowAt=Date.now();
+        map.panTo(pos,{animate:true,duration:.45});
+      }
+    }
     $("trip360Speed").textContent=speed==null?"—":Math.round(speed*3.6)+" km/h";
     if(routeCoords.length){
       const offRoute=nearestRouteDistance(pos);
@@ -118,14 +158,14 @@
       const msg=error.code===1?"Permiso GPS denegado. Autoriza la ubicación en el navegador.":"No se pudo obtener GPS. Comprueba la señal y el permiso.";
       setStatus(msg);
     },{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
-    active=true;tripStartedAt=Date.now();lastRestReminder=tripStartedAt;
+    active=true;tripStartedAt=Date.now();lastRestReminder=tripStartedAt;lastFollowAt=0;
     $("trip360Start").disabled=true;$("trip360Stop").disabled=false;
-    setStatus("VIAJE ACTIVO · GPS EN SEGUIMIENTO");say("Modo Viaje 360 iniciado. Conduce con atención y sigue la señalización vial.");
-    if(map){setTimeout(()=>{map.invalidateSize(true);if(lastPosition)map.setView(lastPosition,15);},250);}
+    setStatus("VIAJE ACTIVO · GPS EN SEGUIMIENTO · MAPA SIGUIENDO TU RUMBO");say("Modo Viaje 360 iniciado. El mapa seguirá tu posición y orientación. Conduce con atención y sigue la señalización vial.");
+    if(map){setTimeout(()=>{map.invalidateSize(true);if(lastPosition)map.setView(lastPosition,16);},250);}
   }
   function stopTrip() {
     if(watchId!==null)navigator.geolocation.clearWatch(watchId);
-    watchId=null;active=false;
+    watchId=null;active=false;lastHeading=null;
     $("trip360Start").disabled=false;$("trip360Stop").disabled=true;
     if("speechSynthesis"in window)window.speechSynthesis.cancel();
     setStatus("Viaje detenido. El seguimiento GPS está apagado.");
@@ -183,7 +223,7 @@
     $("trip360Calculate").addEventListener("click",calculateRoute);
     $("trip360Start").addEventListener("click",startTrip);
     $("trip360Stop").addEventListener("click",stopTrip);
-    $("trip360Recenter").addEventListener("click",()=>{if(map&&lastPosition){map.setView(lastPosition,16);map.invalidateSize(true);}else say("Todavía no hay una posición GPS.");});
+    $("trip360Recenter").addEventListener("click",()=>{if(map&&lastPosition){map.setView(lastPosition,16);map.invalidateSize(true);if(lastHeading!==null)map.setBearing(-lastHeading,{animate:true,duration:.35});}else say("Todavía no hay una posición GPS.");});
     $("trip360Fullscreen").addEventListener("click",async()=>{
       const mapElement=$("trip360Map");
       try{
