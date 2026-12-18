@@ -10,7 +10,7 @@
 1. Ejecuta supabase/sos_push_notifications.sql en SQL Editor.
 2. Despliega supabase/functions/notify-sos/index.ts como Edge Function notify-sos.
 3. Configura estos Edge Function Secrets:
-   - VAPID_PUBLIC_KEY: BGeYuoj6AZlWol66UNXty-vsqPBT9pIf2T-7psnzdTQEacCNSrLh_pk8mnoXXlvDoDUruEAwZ95HA8yxnLZIMdA
+   - VAPID_PUBLIC_KEY: BIUNjByEoV7e-lPstQglfF7RV91ckrTW1PEWg5EcGtb8tSMLStPCb7vw_IOmK1mpdNAce2Gwl0_sTc4qgGBbh-A
    - VAPID_PRIVATE_KEY: añade la clave privada entregada al propietario; nunca la publiques en GitHub.
    - VAPID_SUBJECT: un correo real de soporte, en formato mailto:correo@dominio.cl
 4. Supabase debe proporcionar SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY a la función.
