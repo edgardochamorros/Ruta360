@@ -35,6 +35,20 @@ document.addEventListener("DOMContentLoaded", () => {
             <button id="tripReadyReset" class="trip-ready-reset" type="button">RESTABLECER LISTA</button>
             <p class="trip-ready-disclaimer">La lista es una ayuda de preparación; no verifica automáticamente el estado del vehículo, clima ni carretera.</p>
           </section>
+          <section class="offline-nav-panel" aria-labelledby="offlineNavTitle">
+            <div class="offline-nav-heading"><div><span class="offline-nav-kicker">MODO VIAJE PROTEGIDO</span><strong id="offlineNavTitle">ÚLTIMO PUNTO CONOCIDO</strong></div><span class="offline-nav-signal">GPS · SIN INTERNET</span></div>
+            <p class="offline-nav-intro">Guarda posiciones en este teléfono mientras el GPS esté disponible. Si pierdes cobertura móvil, podrás proyectar una posición aproximada desde el último registro.</p>
+            <div class="offline-nav-actions"><button id="offlineGpsStart" class="primary-button" type="button">ACTIVAR REGISTRO GPS</button><button id="offlineGpsStop" class="secondary-button" type="button" disabled>DETENER</button></div>
+            <p id="offlineGpsStatus" class="module-note" role="status" aria-live="polite">Todavía no hay una posición guardada en este dispositivo.</p>
+            <div class="offline-nav-fields">
+              <label for="offlineSpeed">Velocidad estimada (km/h)<input id="offlineSpeed" type="number" min="1" max="220" step="1" value="100"></label>
+              <label for="offlineHeading">Rumbo (grados, 0 norte · 90 este)<input id="offlineHeading" type="number" min="0" max="359" step="1" placeholder="Se toma del GPS o ingrésalo"></label>
+              <label for="offlineMinutes">Proyección hacia adelante (minutos)<input id="offlineMinutes" type="number" min="1" max="240" step="1" value="60"></label>
+            </div>
+            <button id="offlineEstimateButton" class="secondary-button" type="button">CALCULAR POSICIÓN ESTIMADA</button>
+            <div id="offlineEstimateResult" class="offline-estimate-result" aria-live="polite">La proyección aparecerá aquí cuando exista un último punto GPS.</div>
+            <p class="offline-nav-warning">La estimación sigue una línea según velocidad y rumbo; no conoce curvas, desvíos, detenciones ni el trazado real de la carretera. No es navegación giro a giro ni una ubicación confirmada. Mantén la aplicación abierta durante el registro: Android puede limitar el GPS en segundo plano.</p>
+          </section>
           <label for="tripName">Nombre del viaje</label>
           <input id="tripName" maxlength="80" placeholder="Ej. Iquique a San Pedro" required>
           <label for="tripOrigin">Origen</label>
@@ -310,6 +324,57 @@ document.addEventListener("DOMContentLoaded", () => {
     render();
   }
 
+  function initializeOfflineNavigation() {
+    const start=$("offlineGpsStart"),stop=$("offlineGpsStop"),status=$("offlineGpsStatus");
+    const estimateButton=$("offlineEstimateButton"),result=$("offlineEstimateResult");
+    if(!start||start.dataset.ready==="true")return;
+    start.dataset.ready="true";
+    const storageKey="ruta360_last_known_gps_v1";
+    let watchId=null;
+    const readLast=()=>{try{return JSON.parse(localStorage.getItem(storageKey)||"null");}catch(error){return null;}};
+    const writeLast=value=>{try{localStorage.setItem(storageKey,JSON.stringify(value));}catch(error){if(status)status.textContent="No se pudo guardar la posición en este teléfono. Revisa el espacio disponible.";}};
+    const last=readLast();
+    const formatTime=value=>new Date(value).toLocaleString("es-CL",{dateStyle:"short",timeStyle:"short"});
+    if(last&&Number.isFinite(last.lat)&&Number.isFinite(last.lon)){
+      status.textContent="Último punto guardado en este teléfono: "+last.lat.toFixed(5)+", "+last.lon.toFixed(5)+" · "+formatTime(last.timestamp)+".";
+      if(Number.isFinite(last.heading))$("offlineHeading").value=String(Math.round(last.heading));
+      if(Number.isFinite(last.speedKmh)&&last.speedKmh>0)$("offlineSpeed").value=String(Math.round(last.speedKmh));
+    }
+    start.addEventListener("click",()=>{
+      if(!navigator.geolocation){status.textContent="Este navegador no ofrece geolocalización.";return;}
+      if(watchId!==null)return;
+      status.textContent="Solicitando GPS. Autoriza la ubicación para registrar el último punto...";
+      watchId=navigator.geolocation.watchPosition(position=>{
+        const c=position.coords,previous=readLast();
+        const point={lat:c.latitude,lon:c.longitude,accuracy:Number.isFinite(c.accuracy)?c.accuracy:null,heading:Number.isFinite(c.heading)?c.heading:(previous?.heading??null),speedKmh:Number.isFinite(c.speed)&&c.speed>=0?c.speed*3.6:(previous?.speedKmh??null),timestamp:position.timestamp||Date.now()};
+        writeLast(point);
+        if(Number.isFinite(point.heading))$("offlineHeading").value=String(Math.round(point.heading));
+        if(Number.isFinite(point.speedKmh)&&point.speedKmh>1)$("offlineSpeed").value=String(Math.round(point.speedKmh));
+        status.textContent="GPS registrado en este teléfono · "+point.lat.toFixed(5)+", "+point.lon.toFixed(5)+" · precisión aproximada "+(point.accuracy?Math.round(point.accuracy)+" m":"no informada")+" · "+formatTime(point.timestamp)+".";
+      },error=>{
+        const messages={1:"Permiso de ubicación denegado. Autoriza el GPS para usar esta función.",2:"No se pudo obtener señal GPS. Inténtalo en un lugar despejado.",3:"El GPS tardó demasiado. Puedes volver a intentarlo."};
+        status.textContent=messages[error.code]||"No se pudo obtener la ubicación.";
+        watchId=null;start.disabled=false;stop.disabled=true;
+      },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+      start.disabled=true;stop.disabled=false;
+    });
+    const stopWatch=()=>{if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null;}start.disabled=false;stop.disabled=true;status.textContent="Registro GPS detenido. El último punto permanece guardado en este teléfono.";};
+    stop.addEventListener("click",stopWatch);
+    estimateButton.addEventListener("click",()=>{
+      const point=readLast(),speed=Number($("offlineSpeed").value),minutes=Number($("offlineMinutes").value);
+      const headingRaw=$("offlineHeading").value.trim();
+      const heading=headingRaw===""?point?.heading:Number(headingRaw);
+      if(!point){result.textContent="Primero registra al menos una posición GPS.";return;}
+      if(!Number.isFinite(speed)||speed<=0||speed>220||!Number.isFinite(minutes)||minutes<=0||minutes>240){result.textContent="Ingresa una velocidad entre 1 y 220 km/h y un tiempo entre 1 y 240 minutos.";return;}
+      if(!Number.isFinite(heading)||heading<0||heading>=360){result.textContent="No hay rumbo GPS disponible. Ingresa el rumbo aproximado en grados para calcular la proyección.";return;}
+      const distance=speed*minutes/60,R=6371,brng=heading*Math.PI/180,lat1=point.lat*Math.PI/180,lon1=point.lon*Math.PI/180,ang=distance/R;
+      const lat2=Math.asin(Math.sin(lat1)*Math.cos(ang)+Math.cos(lat1)*Math.sin(ang)*Math.cos(brng));
+      const lon2=lon1+Math.atan2(Math.sin(brng)*Math.sin(ang)*Math.cos(lat1),Math.cos(ang)-Math.sin(lat1)*Math.sin(lat2));
+      const lat=lat2*180/Math.PI,lon=((lon2*180/Math.PI+540)%360)-180;
+      result.innerHTML="<strong>POSICIÓN PROYECTADA · NO CONFIRMADA</strong><span>Desde: "+point.lat.toFixed(5)+", "+point.lon.toFixed(5)+"</span><span>Estimación: "+lat.toFixed(5)+", "+lon.toFixed(5)+"</span><span>Distancia teórica: "+distance.toFixed(1)+" km · rumbo "+Math.round(heading)+"° · "+minutes+" min a "+speed+" km/h</span><small>Parte del último GPS guardado el "+formatTime(point.timestamp)+". La posición real puede ser muy distinta.</small>";
+    });
+  }
+
   async function initializeTrips() {
     const form = $("tripForm");
     if (!form || form.dataset.ready === "true") return;
@@ -328,6 +393,7 @@ document.addEventListener("DOMContentLoaded", () => {
     radiusManual?.addEventListener("change",updateRadiusChoice);
     updateRadiusChoice();
     initializeTripReadiness();
+    initializeOfflineNavigation();
     form.addEventListener("submit", async event => {
       event.preventDefault();
       const feedback = $("tripFeedback");
