@@ -160,7 +160,7 @@
     panel.innerHTML=`
       <div class="trip360-head"><div><span class="trip360-kicker">RUTA 360 · NAVEGACIÓN ASISTIDA</span><h3>MODO VIAJE 360</h3></div><span class="trip360-pill">GPS EN VIVO</span></div>
       <p class="trip360-note">Calcula una ruta conectada, revisa el mapa y activa el GPS. Las indicaciones por voz son asistenciales; no sustituyen la señalización ni la navegación certificada. Mantén el teléfono montado y no lo manipules mientras conduces.</p>
-      <div class="trip360-actions"><button id="trip360Calculate" class="secondary-button" type="button">CALCULAR RUTA</button><button id="trip360Start" class="primary-button" type="button" disabled>INICIAR VIAJE</button></div>
+      <div class="trip360-actions"><button id="trip360BackToSaved" class="secondary-button" type="button">← MIS VIAJES GUARDADOS</button><button id="trip360Calculate" class="secondary-button" type="button">CALCULAR RUTA</button></div><div class="trip360-actions"><button id="trip360Start" class="primary-button" type="button" disabled>INICIAR VIAJE</button></div>
       <div class="trip360-grid"><div class="trip360-stat"><small>DISTANCIA DE RUTA</small><strong id="trip360Distance">—</strong></div><div class="trip360-stat"><small>TIEMPO ESTIMADO</small><strong id="trip360Duration">—</strong></div><div class="trip360-stat"><small>VELOCIDAD GPS</small><strong id="trip360Speed">—</strong></div><div class="trip360-stat"><small>ESTADO</small><strong id="trip360State">LISTO</strong></div></div>
       <div id="trip360Map" class="trip360-map" role="region" aria-label="Mapa de navegación del viaje"></div>
       <div id="trip360Guidance" class="trip360-guidance" aria-live="polite">Completa origen y destino y calcula tu recorrido.</div>
@@ -168,6 +168,13 @@
       <p id="trip360Status" class="trip360-note" role="status" aria-live="polite">Esperando que calcules una ruta.</p>
       <p class="trip360-note trip360-danger">La navegación y alertas necesitan internet y pueden perder precisión o cobertura. El GPS del navegador puede detenerse si el sistema suspende la app en segundo plano. No es un sistema de seguridad certificado ni detecta automáticamente el estado de neumáticos o combustible.</p>`;
     const submit=form.querySelector('button[type="submit"]');(submit?.parentNode||form).insertBefore(panel,submit||null);
+    $("trip360BackToSaved").addEventListener("click",()=>{
+      if(active) stopTrip();
+      const form=$("tripForm"),screen=$("savedTripsScreen");
+      if(form) form.hidden=true;
+      if(screen) screen.hidden=false;
+      window.scrollTo({top:0,behavior:"smooth"});
+    });
     $("trip360Calculate").addEventListener("click",calculateRoute);
     $("trip360Start").addEventListener("click",startTrip);
     $("trip360Stop").addEventListener("click",stopTrip);
