@@ -612,12 +612,22 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const statements=Object.entries(PLACE_CATEGORIES).flatMap(([key,category])=>category.tags.map(tag=>tag.replaceAll("RADIUS","15000").replaceAll("LAT",String(lat)).replaceAll("LON",String(lon))));
       const query='[out:json][timeout:25];('+statements.join("")+');out center tags;';
-      let response;
+      let payload=null, lastError=null;
       for(const endpoint of ["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"]) {
-        try { response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:"data="+encodeURIComponent(query)}); if(response.ok) break; } catch(e) {}
+        try {
+          const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8","Accept":"application/json"},body:"data="+encodeURIComponent(query)});
+          if(!response.ok) throw new Error("Servidor de mapas respondió HTTP "+response.status);
+          const raw=await response.text();
+          const trimmed=raw.trim();
+          if(!trimmed || trimmed.startsWith("<") || !trimmed.startsWith("{")) {
+            throw new Error("El servidor de mapas devolvió XML o una respuesta no JSON.");
+          }
+          payload=JSON.parse(trimmed);
+          if(!payload || !Array.isArray(payload.elements)) throw new Error("La respuesta del mapa no tiene el formato esperado.");
+          break;
+        } catch(error) { lastError=error; payload=null; }
       }
-      if(!response?.ok) throw new Error("El mapa colaborativo no respondió. Inténtalo más tarde o usa la búsqueda manual.");
-      const payload=await response.json();
+      if(!payload) throw new Error("El servicio de mapas está temporalmente ocupado o devolvió un formato inválido. Inténtalo en unos minutos o usa la búsqueda manual.");
       const categories=Object.keys(PLACE_CATEGORIES);
       placesItems=(payload.elements||[]).map(el=>{
         const tags=el.tags||{};
