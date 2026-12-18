@@ -58,7 +58,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <button id="radioTalk" class="radio-talk" type="button" disabled>🎙️ PULSAR PARA HABLAR</button>
           <p class="module-note">Activa el micrófono solo cuando vayas a transmitir. Usa auriculares para reducir el eco.</p>
         </div>
-        <div class="radio-members"><h3>INTEGRANTES CONECTADOS <span id="radioMemberCount">0</span></h3><ul id="radioMemberList"><li>Conéctate a un canal para comenzar.</li></ul></div>
+        <div class="radio-members"><h3>INTEGRANTES CONECTADOS <span id="radioMemberCount">0</span></h3><ul id="radioMemberList"><li>Conéctate a un canal para comenzar.</li></ul><div id="radioAudioPlayers" hidden></div></div>
         <p id="radioFeedback" class="module-note" role="status" aria-live="polite">Crea un canal o ingresa un código compartido.</p>
       </section>
       <div class="warning-panel"><strong>Importante para la seguridad</strong><span>Requiere internet, HTTPS y permiso de micrófono. La conexión puede fallar con redes restrictivas porque esta primera versión no incluye un servidor TURN. No la uses como único medio para pedir ayuda ni mientras conduces si distrae tu atención.</span></div>` },
@@ -255,7 +255,7 @@ document.addEventListener("DOMContentLoaded", () => {
         audio.autoplay = true;
         audio.playsInline = true;
         audio.hidden = true;
-        $("radioMemberList")?.appendChild(audio);
+        $("radioAudioPlayers")?.appendChild(audio);
       }
       audio.srcObject = event.streams[0];
       audio.play().catch(() => radioMessage("Toca la pantalla para habilitar el audio recibido."));
