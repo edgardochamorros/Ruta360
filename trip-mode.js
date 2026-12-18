@@ -121,7 +121,7 @@
     active=true;tripStartedAt=Date.now();lastRestReminder=tripStartedAt;
     $("trip360Start").disabled=true;$("trip360Stop").disabled=false;
     setStatus("VIAJE ACTIVO · GPS EN SEGUIMIENTO");say("Modo Viaje 360 iniciado. Conduce con atención y sigue la señalización vial.");
-    if(map&&lastPosition)map.setView(lastPosition,15);
+    if(map){setTimeout(()=>{map.invalidateSize(true);if(lastPosition)map.setView(lastPosition,15);},250);}
   }
   function stopTrip() {
     if(watchId!==null)navigator.geolocation.clearWatch(watchId);
@@ -155,7 +155,11 @@
   window.RUTA360TripMode = { loadSavedTrip };
 
   function mount() {
-    const form=$("tripForm");if(!form||$("trip360Panel"))return;
+    const form=$("tripForm");
+    if(map && map.getContainer() !== $("trip360Map")) {
+      map.remove();map=null;routeLayer=null;userMarker=null;
+    }
+    if(!form||$("trip360Panel"))return;
     const panel=document.createElement("section");panel.id="trip360Panel";panel.className="trip360-panel";
     panel.innerHTML=`
       <div class="trip360-head"><div><span class="trip360-kicker">RUTA 360 · NAVEGACIÓN ASISTIDA</span><h3>MODO VIAJE 360</h3></div><span class="trip360-pill">GPS EN VIVO</span></div>
