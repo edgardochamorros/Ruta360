@@ -223,9 +223,10 @@
       if(offRoute>250&&Date.now()-lastAlertAt>45000){lastAlertAt=Date.now();say("Atención. Parece que te has alejado de la ruta. Detente en un lugar seguro para revisar el recorrido.");}
       if(routeSteps.length&&nextStep<routeSteps.length){
         const step=routeSteps[nextStep], loc=step.maneuver?.location;
-        if(loc&&distance(pos,[loc[1],loc[0]])<450){
-          const type=step.maneuver.type,mod=step.maneuver.modifier||"";
-          const phrase=type==="arrive"?"Has llegado a tu destino.":type==="roundabout"?"En la rotonda, toma la salida indicada.":type==="turn"||type==="continue"?"Continúa y "+(mod?("gira hacia "+mod):"sigue por la vía")+".": "Prepárate para la siguiente maniobra.";
+        if(loc&&distance(pos,[loc[1],loc[0]])<300){
+          const type=step.maneuver.type,mod=step.maneuver.modifier||"",road=step.name?(" por "+step.name):"";
+          const turns={left:"a la izquierda",right:"a la derecha","slight left":"ligeramente a la izquierda","slight right":"ligeramente a la derecha","sharp left":"cerrado a la izquierda","sharp right":"cerrado a la derecha","uturn":"para dar la vuelta"};
+          const phrase=type==="arrive"?"Has llegado a tu destino.":type==="roundabout"?"En la rotonda, toma la salida indicada"+road+".":type==="turn"?"En 300 metros, gira "+(turns[mod]||"según indica la ruta")+road+".":type==="continue"?"En 300 metros, continúa"+road+".":"En 300 metros, prepárate para la siguiente maniobra"+road+".";
           say(phrase);nextStep++;
         }
       }
