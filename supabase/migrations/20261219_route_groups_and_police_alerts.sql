@@ -62,9 +62,4 @@ grant execute on function public.join_route_group(text) to authenticated;
 grant select,insert,update,delete on public.route_groups to authenticated;
 grant select,insert on public.route_group_members to authenticated;
 
--- Añade el nuevo tipo de reporte sin borrar alertas anteriores.
-alter table public.road_reports drop constraint if exists road_reports_category_check;
-alter table public.road_reports add constraint road_reports_category_check
-check (category in ('accident','hazard','vehicle','congestion','closure','works','weather','road','services','official','police','other'));
-
 notify pgrst, 'reload schema';
