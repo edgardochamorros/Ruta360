@@ -467,3 +467,19 @@ button:disabled,.button:disabled{filter:saturate(.45);opacity:.55;box-shadow:non
 .top-header #sessionStatus{display:inline-block;overflow-wrap:anywhere;line-height:1.4;color:#e5fff1;letter-spacing:.45px;font-size:10px;}
 @keyframes r360-neon-pulse{0%,100%{opacity:1;filter:brightness(1); }50%{opacity:.78;filter:brightness(1.35);}}
 @media(max-width:600px){.top-header .connection-status{max-width:65vw}.top-header #sessionStatus{font-size:9px}}
+
+
+/* EN RUTA · estado de sesión rojo neón + fotografía de perfil */
+.top-header .status-light{
+  background:#ff244f!important;border-color:#ffd6df!important;
+  box-shadow:0 0 5px #ff244f,0 0 12px #ff244f,0 0 24px rgba(255,36,79,.95),0 0 38px rgba(255,36,79,.58)!important;
+  animation:r360-red-neon-pulse 1.55s ease-in-out infinite!important;
+}
+@keyframes r360-red-neon-pulse{0%,100%{opacity:1;filter:brightness(1)}50%{opacity:.72;filter:brightness(1.5)}}
+.profile-avatar-box{display:grid;justify-items:center;gap:9px;margin:12px 0 18px;padding:18px;border:1px solid rgba(102,164,190,.24);border-radius:16px;background:linear-gradient(145deg,rgba(17,34,49,.92),rgba(8,18,30,.96));text-align:center}
+.profile-avatar-box img,.profile-avatar-fallback{width:112px;height:112px;border-radius:50%;object-fit:cover;border:2px solid rgba(70,204,224,.72);box-shadow:0 0 14px rgba(48,190,220,.24)}
+.profile-avatar-fallback{display:grid;place-items:center;background:#152b3d;font-size:42px}
+.profile-avatar-box label{color:#b8d4e2;font-size:11px;font-weight:800;letter-spacing:1px}
+.profile-avatar-box input{max-width:100%;font-size:12px}
+.profile-avatar-box small{color:#91a8b8;line-height:1.5}
+.profile-avatar-box p{margin:0}
