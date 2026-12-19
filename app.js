@@ -578,7 +578,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const form=$("tripForm"), savedScreen=$("savedTripsScreen");
           if(form)form.hidden=false;
           if(savedScreen)savedScreen.hidden=true;
-          let attempts=0;
+          let attempts=0, loadingTripMode=false;
           const deliverTrip=()=>{
             const tripMode=window.RUTA360TripMode;
             if(tripMode && typeof tripMode.loadSavedTrip==="function"){
@@ -588,8 +588,24 @@ document.addEventListener("DOMContentLoaded", () => {
               return;
             }
             attempts++;
-            if(attempts<30){setTimeout(deliverTrip,100);return;}
-            if(feedback)feedback.textContent="La navegación no terminó de iniciar. Vuelve al centro de control y entra otra vez en Iniciar viaje.";
+            if(attempts===6 && !loadingTripMode){
+              loadingTripMode=true;
+              const existing=document.querySelector('script[data-r360-trip-mode-retry]');
+              if(!existing){
+                const script=document.createElement("script");
+                script.src="./trip-mode.js?v=20261219b";
+                script.dataset.r360TripModeRetry="1";
+                script.onload=()=>{loadingTripMode=false;setTimeout(deliverTrip,0);};
+                script.onerror=()=>{
+                  loadingTripMode=false;
+                  if(feedback)feedback.textContent="No se pudo cargar el módulo de navegación. Comprueba tu conexión y vuelve a intentarlo.";
+                };
+                document.head.appendChild(script);
+                return;
+              }
+            }
+            if(attempts<45){setTimeout(deliverTrip,100);return;}
+            if(feedback)feedback.textContent="El módulo de navegación no respondió. Recarga EN RUTA y vuelve a seleccionar el viaje.";
           };
           setTimeout(deliverTrip,0);
         } catch (error) {
