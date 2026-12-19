@@ -20,7 +20,7 @@
     .trip360-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}.trip360-stat{padding:12px;border:1px solid rgba(57,229,237,.18);border-radius:11px;background:#061729}.trip360-stat small{display:block;color:#8eabba;font-size:9px}.trip360-stat strong{display:block;margin-top:4px;color:#effcff;font-size:17px}
     .trip360-map{height:330px;min-height:280px;border:1px solid rgba(57,229,237,.3);border-radius:14px;overflow:hidden;background:#091827}.trip360-map:fullscreen{width:100vw;height:100dvh;min-height:100dvh;border:0;border-radius:0;background:#061321}.trip360-map:-webkit-full-screen{width:100vw;height:100vh;min-height:100vh;border:0;border-radius:0;background:#061321}.trip360-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.trip360-actions button{margin:0;min-height:46px}.trip360-guidance{margin:12px 0;padding:14px;border-left:3px solid #35dce5;border-radius:9px;background:rgba(27,91,111,.2);color:#e9fbff;font-size:13px;line-height:1.5}.trip360-note{color:#a9c3d2;font-size:10px;line-height:1.5}.trip360-danger{color:#ffb6a9}.trip360-panel button:disabled{opacity:.45}
     @media(max-width:420px){.trip360-map{height:290px}.trip360-head{align-items:flex-start}.trip360-grid{gap:7px}}
-    .trip360-nav-banner{display:grid;gap:5px;margin:12px 0;padding:13px 15px;border:1px solid rgba(105,145,160,.28);border-left:4px solid #278fa0;border-radius:12px;background:#0b1b28;color:#edf5f7}.trip360-nav-banner small{font-size:9px;letter-spacing:1px;color:#9bb2bc;font-weight:800}.trip360-nav-banner strong{font-size:16px;line-height:1.35;color:#f5fbfc}.trip360-nav-banner span{font-size:11px;color:#b2c3ca}.trip360-map{height:clamp(340px,58vh,620px);border-color:rgba(105,145,160,.28)}.trip360-stat{border-color:rgba(105,145,160,.18)}.trip360-guidance{border-left-color:#278fa0;background:#0c202b}.trip360-actions .trip360-quiet{background:#142633;border-color:#35505e;color:#dce8ec}
+    .trip360-nav-banner{display:grid;gap:5px;margin:12px 0;padding:13px 15px;border:1px solid rgba(105,145,160,.28);border-left:4px solid #278fa0;border-radius:12px;background:#0b1b28;color:#edf5f7}.trip360-nav-banner small{font-size:9px;letter-spacing:1px;color:#9bb2bc;font-weight:800}.trip360-nav-banner strong{font-size:16px;line-height:1.35;color:#f5fbfc}.trip360-nav-banner span{font-size:11px;color:#b2c3ca}.trip360-map,.trip360-map3d{height:clamp(340px,58vh,620px);min-height:340px;border:1px solid rgba(105,145,160,.28);border-radius:14px;overflow:hidden;background:#091827}.trip360-map3d[hidden]{display:none!important}.trip360-stat{border-color:rgba(105,145,160,.18)}.trip360-guidance{border-left-color:#278fa0;background:#0c202b}.trip360-actions .trip360-quiet{background:#142633;border-color:#35505e;color:#dce8ec}
   `;
   document.head.appendChild(style);
 
@@ -437,7 +437,8 @@
       if(screen) screen.hidden=false;
       window.scrollTo({top:0,behavior:"smooth"});
     });
-    $("trip360Calculate").addEventListener("click",calculateRoute);\n    $("trip3603D").addEventListener("click",toggle3DView);
+    $("trip360Calculate").addEventListener("click",calculateRoute);
+    $("trip3603D").addEventListener("click",toggle3DView);
     $("trip360Start").addEventListener("click",startTrip);
     $("trip360Voice").addEventListener("click",()=>{
       voiceEnabled=!voiceEnabled;
