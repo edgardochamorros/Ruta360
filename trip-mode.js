@@ -150,12 +150,29 @@
   }
   function toggle3DView(){if(map3dActive)disable3DView();else enable3DView();}
 
+  function getFreshGPSPosition() {
+    return new Promise((resolve,reject)=>{
+      if(!navigator.geolocation){reject(new Error("Este dispositivo no ofrece GPS en el navegador."));return;}
+      if(!window.isSecureContext){reject(new Error("El GPS requiere una conexión segura HTTPS."));return;}
+      navigator.geolocation.getCurrentPosition(
+        position=>resolve([position.coords.latitude,position.coords.longitude]),
+        error=>reject(new Error(error.code===1?"Permiso GPS denegado. Autoriza la ubicación en Chrome.":"No se pudo obtener tu ubicación GPS. Activa la ubicación e inténtalo nuevamente.")),
+        {enableHighAccuracy:true,maximumAge:0,timeout:20000}
+      );
+    });
+  }
   async function calculateRoute() {
-    const origin=$("tripOrigin")?.value.trim(), destination=$("tripDestination")?.value.trim();
-    if(!origin||!destination){say("Completa el origen y el destino en el formulario del viaje.");return;}
-    const button=$("trip360Calculate");button.disabled=true;setStatus("Buscando origen y destino...");
+    const destination=$("tripDestination")?.value.trim();
+    if(!destination){say("Ingresa el destino al que deseas viajar.");return;}
+    const button=$("trip360Calculate");button.disabled=true;setStatus("Obteniendo tu ubicación GPS actual...");
     try {
-      const [a,b]=await Promise.all([geocode(origin),geocode(destination)]);
+      const a=await getFreshGPSPosition();
+      lastPosition=a;
+      const originField=$("tripOrigin");
+      if(originField){originField.value="Mi ubicación actual";originField.readOnly=true;originField.placeholder="Se detecta automáticamente por GPS";}
+      setStatus("Buscando destino...");
+      const b=destination.toLowerCase()==="mi ubicación actual"?a:await geocode(destination);
+      if(distance(a,b)<20)throw new Error("Tu destino coincide con tu ubicación actual. Ingresa otro destino para calcular el recorrido.");
       setStatus("Calculando recorrido...");
       const url="https://router.project-osrm.org/route/v1/driving/"+a[1]+","+a[0]+";"+b[1]+","+b[0]+"?overview=full&geometries=geojson&steps=true&alternatives=true";
       const response=await fetch(url);if(!response.ok)throw new Error("No se pudo calcular la ruta.");
@@ -392,7 +409,7 @@
     const form=$("tripForm");
     if (!form || !$("trip360Panel")) { pendingSavedTrip=trip; return; }
     $("tripName").value=trip.route_name||"";
-    $("tripOrigin").value=trip.origin||"";
+    $("tripOrigin").value="Mi ubicación actual";\n    $("tripOrigin").readOnly=true;\n    $("tripOrigin").placeholder="Se detecta automáticamente por GPS";
     $("tripDestination").value=trip.destination||"";
     $("tripDate").value=trip.departure_date||"";
     $("tripNotes").value=trip.notes||"";
@@ -429,6 +446,10 @@
       <div class="trip360-actions"><button id="trip360Fullscreen" class="secondary-button" type="button">⛶ PANTALLA COMPLETA</button></div>
       <p id="trip360Status" class="trip360-note" role="status" aria-live="polite">Esperando que calcules una ruta.</p>
       <p class="trip360-note trip360-danger">La navegación y alertas necesitan internet y pueden perder precisión o cobertura. El GPS del navegador puede detenerse si el sistema suspende la app en segundo plano. No es un sistema de seguridad certificado ni detecta automáticamente el estado de neumáticos o combustible.</p>`;
+    const originField=$("tripOrigin");
+    if(originField){originField.value="Mi ubicación actual";originField.readOnly=true;originField.placeholder="Se detecta automáticamente por GPS";originField.setAttribute("aria-label","Origen: ubicación GPS actual");}
+    const destinationField=$("tripDestination");
+    if(destinationField)destinationField.placeholder="Ingresa dirección, ciudad o lugar de destino";
     const submit=form.querySelector('button[type="submit"]');(submit?.parentNode||form).insertBefore(panel,submit||null);
     $("trip360BackToSaved").addEventListener("click",()=>{
       if(active) stopTrip();
