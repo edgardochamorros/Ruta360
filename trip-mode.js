@@ -18,7 +18,12 @@
     .trip360-panel{margin:20px 0;padding:17px;border:1px solid rgba(91,145,166,.22);border-radius:18px;background:linear-gradient(145deg,rgba(13,29,43,.98),rgba(8,19,31,.98))}
     .trip360-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.trip360-kicker{display:block;color:#8eafb9;font-size:9px;font-weight:800;letter-spacing:1.5px}.trip360-head h3{margin:5px 0;color:#e2ebef;font-size:17px}.trip360-pill{padding:7px 10px;border:1px solid rgba(91,145,166,.28);border-radius:30px;color:#a9c5cb;font-size:9px;font-weight:800}
     .trip360-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}.trip360-stat{padding:12px;border:1px solid rgba(91,145,166,.16);border-radius:11px;background:#101f2c}.trip360-stat small{display:block;color:#8eabba;font-size:9px}.trip360-stat strong{display:block;margin-top:4px;color:#e5edf0;font-size:17px}
-    .trip360-map-wrap{position:relative}.trip360-map{height:430px;min-height:320px;border:1px solid rgba(91,145,166,.24);border-radius:14px;overflow:hidden;background:#091827}.trip360-map-tools{position:absolute;z-index:5;right:12px;bottom:12px;display:flex;gap:7px}.trip360-map-tools button{border:1px solid rgba(113,158,174,.38);border-radius:9px;padding:10px 12px;background:rgba(12,27,40,.94);color:#dce7eb;font-size:10px;font-weight:800;backdrop-filter:blur(8px)}.trip360-map:fullscreen{width:100vw;height:100dvh;min-height:100dvh;border:0;border-radius:0;background:#061321}.trip360-map:-webkit-full-screen{width:100vw;height:100vh;min-height:100vh;border:0;border-radius:0;background:#061321}.trip360-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.trip360-actions button{margin:0;min-height:46px}.trip360-guidance{margin:12px 0;padding:14px;border-left:3px solid #6e9eae;border-radius:9px;background:rgba(47,79,94,.22);color:#dce7eb;font-size:13px;line-height:1.5}.trip360-note{color:#9aadb8;font-size:10px;line-height:1.5}.trip360-danger{color:#ffb6a9}.trip360-panel button:disabled{opacity:.45}
+    .trip360-map-wrap{position:relative}.trip360-map{height:430px;min-height:320px;border:1px solid rgba(91,145,166,.24);border-radius:14px;overflow:hidden;background:#091827}.trip360-map-tools{position:absolute;z-index:5;right:12px;bottom:12px;display:flex;gap:7px}.trip360-map-tools button{border:1px solid rgba(113,158,174,.38);border-radius:9px;padding:10px 12px;background:rgba(12,27,40,.94);color:#dce7eb;font-size:10px;font-weight:800;backdrop-filter:blur(8px)}.trip360-map:fullscreen{width:100vw;height:100dvh;min-height:100dvh;border:0;border-radius:0;background:#061321}.trip360-map:-webkit-full-screen{width:100vw;height:100vh;min-height:100vh;border:0;border-radius:0;background:#061321}.trip360-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.trip360-actions button{margin:0;min-height:46px}.trip360-guidance{margin:12px 0;padding:14px;border-left:3px solid #6e9eae;border-radius:9px;background:rgba(47,79,94,.22);color:#dce7eb;font-size:13px;line-height:1.5}.trip360-note{color:#9aadb8;font-size:10px;line-height:1.5}.trip360-danger{color:#ffb6a9}
+    .trip360-assistant{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0}
+    .trip360-assistant button{margin:0;min-height:46px}
+    .trip360-voice-status{grid-column:1/-1;margin:0;color:#9aadb8;font-size:11px;line-height:1.45}
+    .trip360-assistant .is-listening{border-color:#25d9ff;box-shadow:0 0 14px rgba(37,217,255,.28);color:#8eeeff}
+    @media(max-width:360px){.trip360-assistant{grid-template-columns:1fr}}.trip360-panel button:disabled{opacity:.45}
     @media(max-width:420px){.trip360-map{height:360px}.trip360-head{align-items:flex-start}.trip360-grid{gap:7px}}
   `;
   document.head.appendChild(style);
@@ -195,7 +200,17 @@
     const button = $("trip360ViewToggle");
     if (button) button.textContent = mode === "3d" ? "VISTA 2D" : "VISTA 3D";
   }
-    async function geocode(query) {
+    function getCurrentCoordinates() {
+     return new Promise((resolve,reject)=>{
+       if(!navigator.geolocation){reject(new Error("Este dispositivo no ofrece GPS en el navegador."));return;}
+       if(!window.isSecureContext){reject(new Error("El GPS requiere una conexión segura HTTPS."));return;}
+       navigator.geolocation.getCurrentPosition(position=>resolve([position.coords.latitude,position.coords.longitude]),error=>{
+         const messages={1:"Permiso GPS denegado. Autoriza la ubicación en el navegador.",2:"No se pudo obtener señal GPS. Busca un lugar despejado.",3:"El GPS agotó el tiempo de espera. Vuelve a intentarlo."};
+         reject(new Error(messages[error.code]||"No se pudo obtener tu ubicación."));
+       },{enableHighAccuracy:true,maximumAge:5000,timeout:18000});
+     });
+   }
+   async function geocode(query) {
     const url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=cl&q="+encodeURIComponent(query+", Chile");
     const response=await fetch(url,{headers:{"Accept":"application/json"}});
     if(!response.ok) throw new Error("No se pudo buscar "+query+".");
@@ -208,10 +223,14 @@
 
   async function calculateRoute() {
     const origin=$("tripOrigin")?.value.trim(), destination=$("tripDestination")?.value.trim();
-    if(!origin||!destination){say("Completa el origen y el destino en el formulario del viaje.");return;}
-    const button=$("trip360Calculate");button.disabled=true;setStatus("Buscando origen y destino...");
+    const useGpsOrigin=!origin||/^mi ubicación actual$/i.test(origin);
+    if(!destination){say("Indica el destino antes de calcular la ruta.");return;}
+    const button=$("trip360Calculate");button.disabled=true;setStatus(useGpsOrigin?"Obteniendo tu ubicación GPS...":"Buscando origen y destino...");
     try {
-      const [a,b]=await Promise.all([geocode(origin),geocode(destination)]);
+      const a=useGpsOrigin?await getCurrentCoordinates():await geocode(origin);
+      if(useGpsOrigin)$("tripOrigin").value="Mi ubicación actual";
+      setStatus("Buscando destino...");
+      const b=await geocode(destination);
       setStatus("Calculando recorrido...");
       const url="https://router.project-osrm.org/route/v1/driving/"+a[1]+","+a[0]+";"+b[1]+","+b[0]+"?overview=full&geometries=geojson&steps=true&alternatives=true";
       const response=await fetch(url);if(!response.ok)throw new Error("No se pudo calcular la ruta.");
@@ -482,6 +501,34 @@
   }
   window.RUTA360TripMode = { loadSavedTrip };
 
+  function initializeHeyRuta() {
+    const button=$("trip360Voice"), status=$("trip360VoiceStatus");
+    if(!button||button.dataset.ready==="true")return;
+    button.dataset.ready="true";
+    const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SpeechRecognition){button.disabled=true;if(status)status.textContent="El reconocimiento de voz no está disponible en este navegador. Puedes escribir el destino normalmente.";return;}
+    let recognition=null,listening=false;
+    button.addEventListener("click",()=>{
+      if(listening){try{recognition?.stop();}catch(error){}return;}
+      try{
+        recognition=new SpeechRecognition();recognition.lang="es-CL";recognition.continuous=false;recognition.interimResults=false;recognition.maxAlternatives=1;
+        recognition.onstart=()=>{listening=true;button.classList.add("is-listening");button.textContent="● ESCUCHANDO...";if(status)status.textContent="Te escucho. Di: «Voy a Av. Arturo Prat 706, Iquique».";};
+        recognition.onresult=async event=>{
+          const transcript=(event.results?.[0]?.[0]?.transcript||"").trim();
+          if(!transcript){if(status)status.textContent="No alcancé a reconocer el destino. Inténtalo otra vez.";return;}
+          const destination=transcript.replace(/^(hey\s+ruta[,\s]*)/i,"").replace(/^(voy\s+a|ll[eé]vame\s+a|quiero\s+ir\s+a|navega\s+hacia|destino\s*:?)\s*/i,"").trim();
+          if(!destination){if(status)status.textContent="No reconocí una dirección. Prueba decir: «Voy a...».";return;}
+          $("tripDestination").value=destination;if(!$("tripOrigin").value.trim())$("tripOrigin").value="Mi ubicación actual";
+          if(status)status.textContent="Destino reconocido: "+destination+". Calculando la ruta; revisa el resultado antes de iniciar.";
+          await calculateRoute();
+        };
+        recognition.onerror=event=>{const messages={"not-allowed":"Activa el permiso del micrófono en el navegador.","no-speech":"No se detectó voz. Pulsa el micrófono e inténtalo nuevamente.",network:"El reconocimiento de voz necesita conexión a internet."};if(status)status.textContent=messages[event.error]||"No se pudo reconocer la voz. Puedes escribir el destino.";};
+        recognition.onend=()=>{listening=false;button.classList.remove("is-listening");button.textContent="🎙 HABLAR CON HEY RUTA";};
+        recognition.start();
+      }catch(error){listening=false;button.classList.remove("is-listening");button.textContent="🎙 HABLAR CON HEY RUTA";if(status)status.textContent="No se pudo activar el micrófono. Revisa sus permisos.";}
+    });
+  }
+
   function mount() {
     const form=$("tripForm");
     if(map && map.getContainer() !== $("trip360Map")) {
@@ -492,7 +539,9 @@
     panel.innerHTML=`
       <div class="trip360-head"><div><span class="trip360-kicker">RUTA 360 · NAVEGACIÓN ASISTIDA</span><h3>MODO VIAJE 360</h3></div><span class="trip360-pill">GPS EN VIVO</span></div>
       <p class="trip360-note">Calcula una ruta conectada, revisa el mapa y activa el GPS. Las indicaciones por voz son asistenciales; no sustituyen la señalización ni la navegación certificada. Mantén el teléfono montado y no lo manipules mientras conduces.</p>
-      <div class="trip360-actions"><button id="trip360BackToSaved" class="secondary-button" type="button">← MIS VIAJES GUARDADOS</button><button id="trip360Calculate" class="secondary-button" type="button">CALCULAR RUTA</button></div><div class="trip360-actions"><button id="trip360Start" class="primary-button" type="button" disabled>INICIAR VIAJE</button></div>
+      <div class="trip360-actions"><button id="trip360BackToSaved" class="secondary-button" type="button">← MIS VIAJES GUARDADOS</button><button id="trip360Calculate" class="secondary-button" type="button">CALCULAR RUTA</button></div>
+       <div class="trip360-assistant"><button id="trip360GpsOrigin" class="secondary-button" type="button">⌖ USAR MI GPS COMO ORIGEN</button><button id="trip360Voice" class="secondary-button" type="button">🎙 HABLAR CON HEY RUTA</button><p id="trip360VoiceStatus" class="trip360-voice-status" role="status" aria-live="polite">Puedes decir: «Voy a Av. Arturo Prat 706». HEY RUTA escucha mientras esta pantalla esté abierta.</p></div>
+       <div class="trip360-actions"><button id="trip360Start" class="primary-button" type="button" disabled>INICIAR VIAJE</button></div>
       <div class="trip360-grid"><div class="trip360-stat"><small>DISTANCIA DE RUTA</small><strong id="trip360Distance">—</strong></div><div class="trip360-stat"><small>TIEMPO ESTIMADO</small><strong id="trip360Duration">—</strong></div><div class="trip360-stat"><small>VELOCIDAD GPS</small><strong id="trip360Speed">—</strong></div><div class="trip360-stat"><small>ESTADO</small><strong id="trip360State">LISTO</strong></div></div>
       <div class="trip360-map-wrap"><div id="trip360Map" class="trip360-map" role="region" aria-label="Mapa 3D de navegación del viaje"></div><div class="trip360-map-tools"><button id="trip360ViewToggle" type="button">VISTA 2D</button><button id="trip360FollowToggle" type="button">SEGUIR VEHÍCULO</button></div></div>
       <div id="trip360Guidance" class="trip360-guidance" aria-live="polite">Completa origen y destino y calcula tu recorrido.</div>
@@ -510,6 +559,13 @@
       window.scrollTo({top:0,behavior:"smooth"});
     });
     $("trip360Calculate").addEventListener("click",calculateRoute);
+    $("trip360GpsOrigin").addEventListener("click",()=>{
+      $("tripOrigin").value="Mi ubicación actual";
+      const status=$("trip360VoiceStatus");
+      if(status)status.textContent="Origen GPS seleccionado. Tu ubicación se obtendrá al calcular la ruta.";
+      say("Origen GPS seleccionado. Ahora indica tu destino.");
+    });
+    initializeHeyRuta();
     $("trip360ViewToggle").addEventListener("click",()=>setMapMode(mapMode==="3d"?"2d":"3d"));
     $("trip360FollowToggle").addEventListener("click",()=>{followVehicle=!followVehicle;$("trip360FollowToggle").textContent=followVehicle?"SEGUIR VEHÍCULO":"SEGUIMIENTO PAUSADO";if(followVehicle&&lastPosition&&map)map.setView(lastPosition,16);});
     $("trip360Start").addEventListener("click",startTrip);
