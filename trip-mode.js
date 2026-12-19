@@ -5,7 +5,7 @@
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
-  let map, routeLayer, userMarker, watchId = null, routeSteps = [], routeCoords = [], nextStep = 0;
+  let map, routeLayer, userMarker, map3d = null, map3dLoading = null, map3dMarker = null, map3dActive = false, watchId = null, routeSteps = [], routeCoords = [], nextStep = 0;
   let lastAlertAt = 0, lastPosition = null, lastRestReminder = 0, tripStartedAt = 0;
   let active = false, voiceEnabled = true, leafletLoading = null, rotateLoading = null;
   let lastHeading = null, lastFollowAt = 0, lastRerouteAt = 0, routeDestination = null;
@@ -69,6 +69,87 @@
   function formatDistance(m) { return m>=1000?(m/1000).toFixed(1)+" km":Math.round(m)+" m"; }
   function setStatus(text) { const el=$("trip360Status"); if(el)el.textContent=text; }
 
+  async function loadMapLibre(){
+    if(window.maplibregl)return;
+    if(!map3dLoading)map3dLoading=new Promise((resolve,reject)=>{
+      if(!document.querySelector('link[data-ruta360-maplibre]')){
+        const css=document.createElement("link");css.rel="stylesheet";css.href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css";css.dataset.ruta360Maplibre="1";document.head.appendChild(css);
+      }
+      const script=document.createElement("script");script.src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js";
+      script.onload=resolve;script.onerror=()=>reject(new Error("No se pudo cargar el motor de mapa 3D. Comprueba tu conexión."));document.head.appendChild(script);
+    });
+    await map3dLoading;
+  }
+  async function enable3DView(){
+    const status=$("trip360Status"),button=$("trip3603D");
+    try{
+      if(button)button.disabled=true;
+      if(status)status.textContent="Cargando motor cartográfico 3D...";
+      await loadMapLibre();
+      const host=$("trip360Map3D");
+      if(!map3d){
+        map3d=new maplibregl.Map({
+          container:host,
+          style:"https://tiles.openfreemap.org/styles/liberty",
+          center:lastPosition?[lastPosition[1],lastPosition[0]]:routeCoords.length?[routeCoords[0][1],routeCoords[0][0]]:[-70.15,-20.22],
+          zoom:15,pitch:62,bearing:lastHeading===null?0:-lastHeading,
+          attributionControl:true,antialias:true
+        });
+        map3d.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"top-right");
+        map3d.on("load",()=>{
+          const layers=map3d.getStyle().layers||[];
+          const labelLayer=layers.find(layer=>layer.type==="symbol"&&layer.layout&&layer.layout["text-field"]);
+          const before=labelLayer?labelLayer.id:undefined;
+          map3d.addLayer({id:"ruta360-route-casing",type:"line",source:{type:"geojson",data:{type:"Feature",geometry:{type:"LineString",coordinates:[]}}},layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#061b2c","line-width":10,"line-opacity":.9}},before);
+          map3d.addLayer({id:"ruta360-route",type:"line",source:{type:"geojson",data:{type:"Feature",geometry:{type:"LineString",coordinates:[]}}},layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#17cce4","line-width":6,"line-opacity":.98}},before);
+          const building=layers.find(layer=>layer["source-layer"]==="building"&&layer.type==="fill");
+          if(building){
+            map3d.addLayer({id:"ruta360-3d-buildings",source:building.source,"source-layer":"building",type:"fill-extrusion",minzoom:14,filter:["!=" ,["get","hide_3d"],true],paint:{"fill-extrusion-color":["coalesce",["get","render_color"],"#7895a8"],"fill-extrusion-height":["interpolate",["linear"],["zoom"],14,0,16,["coalesce",["get","render_height"],8]],"fill-extrusion-base":["coalesce",["get","render_min_height"],0],"fill-extrusion-opacity":.78}},before);
+          }
+          draw3DRoute();
+        });
+        map3d.on("error",event=>{if(event?.error&&status)status.textContent="Mapa 3D: "+(event.error.message||"servicio cartográfico temporalmente no disponible");});
+      }
+      host.hidden=false;$("trip360Map").hidden=true;map3dActive=true;
+      if(map)map.invalidateSize(true);
+      requestAnimationFrame(()=>map3d.resize());
+      draw3DRoute();
+      if(lastPosition)update3DPosition(lastPosition,lastHeading);
+      if(button)button.textContent="VISTA 2D";
+      if(status)status.textContent="Vista 3D activa · edificios y relieve según disponibilidad cartográfica.";
+    }catch(error){if(status)status.textContent=error.message||"No se pudo activar la vista 3D.";}
+    finally{if(button)button.disabled=false;}
+  }
+  function disable3DView(){
+    map3dActive=false;
+    const host=$("trip360Map3D");if(host)host.hidden=true;
+    const twoD=$("trip360Map");if(twoD)twoD.hidden=false;
+    if(map)setTimeout(()=>map.invalidateSize(true),80);
+    if(map3d)setTimeout(()=>map3d.resize(),80);
+    const button=$("trip3603D");if(button)button.textContent="VISTA 3D";
+    setStatus("Vista 2D activa.");
+  }
+  function draw3DRoute(){
+    if(!map3d||!map3d.isStyleLoaded())return;
+    const coordinates=routeCoords.map(point=>[point[1],point[0]]);
+    const data={type:"Feature",properties:{},geometry:{type:"LineString",coordinates:coordinates.length?coordinates:[[0,0],[0,0]]}};
+    for(const id of ["ruta360-route-casing","ruta360-route"]){const source=map3d.getSource(id);if(source)source.setData(data);}
+    if(coordinates.length>1&&!lastPosition)map3d.fitBounds(coordinates.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(coordinates[0],coordinates[0])),{padding:55,duration:700});
+  }
+  function update3DPosition(pos,heading){
+    if(!map3d||!map3d.isStyleLoaded())return;
+    const lngLat=[pos[1],pos[0]];
+    if(!map3dMarker){
+      const el=document.createElement("div");el.className="ruta360-position-marker";
+      el.style.cssText="width:30px;height:30px;border-radius:50%;background:#0a9fca;border:3px solid white;box-shadow:0 0 0 7px #16cbe455,0 2px 12px #0009;position:relative";
+      el.innerHTML='<span style="position:absolute;left:7px;top:-11px;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:13px solid #fff"></span>';
+      map3dMarker=new maplibregl.Marker({element:el,rotationAlignment:"map",pitchAlignment:"map"}).setLngLat(lngLat).addTo(map3d);
+    }else map3dMarker.setLngLat(lngLat);
+    if(heading!==null&&heading!==undefined)map3dMarker.setRotation(heading);
+    if(map3dActive&&active)map3d.easeTo({center:lngLat,zoom:Math.max(map3d.getZoom(),16),pitch:65,bearing:heading===null?map3d.getBearing():-heading,duration:550});
+  }
+  function toggle3DView(){if(map3dActive)disable3DView();else enable3DView();}
+
   async function calculateRoute() {
     const origin=$("tripOrigin")?.value.trim(), destination=$("tripDestination")?.value.trim();
     if(!origin||!destination){say("Completa el origen y el destino en el formulario del viaje.");return;}
@@ -88,7 +169,7 @@
       if(routeLayer)routeLayer.remove();
       routeLayer=L.polyline(routeCoords,{color:"#21d6df",weight:6,opacity:.9}).addTo(map);
       L.marker(a).addTo(map).bindPopup("Origen");L.marker(b).addTo(map).bindPopup("Destino");
-      map.fitBounds(routeLayer.getBounds(),{padding:[24,24]});setTimeout(()=>map.invalidateSize(true),150);setTimeout(()=>map.invalidateSize(true),650);
+      map.fitBounds(routeLayer.getBounds(),{padding:[24,24]});setTimeout(()=>map.invalidateSize(true),150);setTimeout(()=>map.invalidateSize(true),650);draw3DRoute();
       $("trip360Distance").textContent=formatDistance(route.distance);
       $("trip360Duration").textContent=Math.round(route.duration/60)+" min";
       $("trip360Guidance").textContent="Ruta calculada. Revisa el trazado y completa la lista de seguridad antes de iniciar.";
@@ -339,7 +420,7 @@
       <p class="trip360-note">Calcula una ruta conectada, revisa el mapa y activa el GPS. Las indicaciones por voz son asistenciales; no sustituyen la señalización ni la navegación certificada. Mantén el teléfono montado y no lo manipules mientras conduces.</p>
       <div class="trip360-actions"><button id="trip360BackToSaved" class="secondary-button" type="button">← MIS VIAJES GUARDADOS</button><button id="trip360Calculate" class="secondary-button" type="button">CALCULAR RUTA</button></div><div class="trip360-actions"><button id="trip360Start" class="primary-button" type="button" disabled>INICIAR NAVEGACIÓN</button><button id="trip360Voice" class="secondary-button trip360-quiet" type="button">🔊 VOZ ACTIVADA</button></div>
       <div class="trip360-grid"><div class="trip360-stat"><small>DISTANCIA DE RUTA</small><strong id="trip360Distance">—</strong></div><div class="trip360-stat"><small>TIEMPO ESTIMADO</small><strong id="trip360Duration">—</strong></div><div class="trip360-stat"><small>VELOCIDAD GPS</small><strong id="trip360Speed">—</strong></div><div class="trip360-stat"><small>ESTADO</small><strong id="trip360State">LISTO</strong></div></div>
-      <div class="trip360-nav-banner" aria-live="polite"><small>PRÓXIMA INDICACIÓN</small><strong id="trip360NextInstruction">Calcula una ruta para ver las indicaciones.</strong><span id="trip360NextDetail">La navegación permanece dentro de RUTA 360.</span></div><div id="trip360Map" class="trip360-map" role="region" aria-label="Mapa de navegación propio de RUTA 360"></div>
+      <div class="trip360-nav-banner" aria-live="polite"><small>PRÓXIMA INDICACIÓN</small><strong id="trip360NextInstruction">Calcula una ruta para ver las indicaciones.</strong><span id="trip360NextDetail">La navegación permanece dentro de RUTA 360.</span></div><div class="trip360-actions"><button id="trip3603D" class="secondary-button trip360-view-toggle" type="button">VISTA 3D</button><span class="trip360-note">Perspectiva 3D · edificios según cartografía disponible</span></div><div id="trip360Map" class="trip360-map" role="region" aria-label="Mapa 2D de navegación de RUTA 360"></div><div id="trip360Map3D" class="trip360-map3d" role="region" aria-label="Mapa 3D de navegación de RUTA 360" hidden></div>
       <div id="trip360Guidance" class="trip360-guidance" aria-live="polite">Completa origen y destino y calcula tu recorrido.</div>
       <div class="trip360-guidance" style="border-left-color:#eab308" aria-live="polite"><strong>ALERTA VIAL PRÓXIMA</strong><div id="trip360Alert">Las señales y reductores aparecerán cuando haya datos cartográficos disponibles.</div></div>
       <div class="trip360-actions"><button id="trip360Stop" class="sos-button" type="button" disabled>DETENER VIAJE</button><button id="trip360Recenter" class="secondary-button" type="button">CENTRAR GPS</button></div>
@@ -354,7 +435,7 @@
       if(screen) screen.hidden=false;
       window.scrollTo({top:0,behavior:"smooth"});
     });
-    $("trip360Calculate").addEventListener("click",calculateRoute);
+    $("trip360Calculate").addEventListener("click",calculateRoute);\n    $("trip3603D").addEventListener("click",toggle3DView);
     $("trip360Start").addEventListener("click",startTrip);
     $("trip360Voice").addEventListener("click",()=>{
       voiceEnabled=!voiceEnabled;
@@ -363,7 +444,7 @@
       else say("Indicaciones por voz activadas.");
     });
     $("trip360Stop").addEventListener("click",stopTrip);
-    $("trip360Recenter").addEventListener("click",()=>{if(map&&lastPosition){map.setView(lastPosition,16);map.invalidateSize(true);if(lastHeading!==null)map.setBearing(-lastHeading,{animate:true,duration:.35});}else say("Todavía no hay una posición GPS.");});
+    $("trip360Recenter").addEventListener("click",()=>{if(lastPosition){if(map3dActive&&map3d)map3d.easeTo({center:[lastPosition[1],lastPosition[0]],zoom:16,pitch:65,bearing:lastHeading===null?map3d.getBearing():-lastHeading});else if(map){map.setView(lastPosition,16);map.invalidateSize(true);if(lastHeading!==null)map.setBearing(-lastHeading,{animate:true,duration:.35});}}else say("Todavía no hay una posición GPS.");});
     $("trip360Fullscreen").addEventListener("click",async()=>{
       const mapElement=$("trip360Map");
       try{
@@ -371,7 +452,7 @@
         else if(mapElement.requestFullscreen){await mapElement.requestFullscreen();}
         else if(mapElement.webkitRequestFullscreen){mapElement.webkitRequestFullscreen();}
         else{say("La pantalla completa no está disponible en este navegador.");return;}
-        setTimeout(()=>{if(map)map.invalidateSize(true);},250);
+        setTimeout(()=>{if(map)map.invalidateSize(true);if(map3d)map3d.resize();},250);
       }catch(error){say("No se pudo ampliar el mapa. Prueba girar el teléfono o usar el navegador en pantalla completa.");}
     });
     document.addEventListener("fullscreenchange",()=>setTimeout(()=>{if(map)map.invalidateSize(true);},250));
