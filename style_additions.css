@@ -322,3 +322,23 @@ button:disabled { opacity:.6; cursor:wait; }
 .driver-photo-preview img { width:100%; height:100%; object-fit:cover; }
 .driver-photo-field .secondary-button { width:max-content; max-width:100%; padding:9px 12px; font-size:10px; }
 @media (max-width:420px) { .brand-icon.driver-avatar { width:42px; height:42px; flex-basis:42px; } }
+
+
+/* RUTA 360 · CONTRASTE TRANQUILO PARA CONDUCCIÓN */
+.hero h2 span,.road-symbol,.welcome-label,.eyebrow,.section-heading span {
+  text-shadow:none !important;
+}
+.brand-icon,.road-visual,.road-circle {
+  box-shadow:0 2px 12px rgba(0,0,0,.18) !important;
+}
+.road-circle { animation:none !important; border-color:rgba(95,180,194,.58) !important; }
+.primary-button,.sos-button,.emergency-panel button {
+  box-shadow:0 3px 12px rgba(0,0,0,.18) !important;
+}
+.menu-card,.top-header,.hero,.module-view,.auth-card {
+  box-shadow:0 12px 32px rgba(0,0,0,.22) !important;
+}
+.menu-icon { filter:none !important; text-shadow:none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}
