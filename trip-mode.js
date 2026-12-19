@@ -92,8 +92,19 @@
     return el;
   }
 
-  function drawRoute(coords, origin, destination) {
-    if (!glMap || !glMap.isStyleLoaded()) return;
+  async function drawRoute(coords, origin, destination) {
+    if (!glMap) throw new Error('El mapa todavía no está inicializado.');
+    if (!glMap.isStyleLoaded()) {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('El estilo cartográfico no terminó de cargar.')), 15000);
+        const check = () => {
+          if (glMap && glMap.isStyleLoaded()) { clearTimeout(timer); resolve(); }
+          else if (glMap) glMap.once('idle', check);
+          else { clearTimeout(timer); reject(new Error('El mapa se cerró antes de dibujar la ruta.')); }
+        };
+        glMap.once('idle', check);
+      });
+    }
     clearRoute();
     glMap.addSource("r360-route", {
       type: "geojson",
@@ -210,8 +221,11 @@
       routeSteps=route.legs.flatMap(leg=>leg.steps||[]).filter(s=>s.maneuver);
       nextStep=0;
       await ensureMap(a);
-      drawRoute(routeCoords, a, b);
-      map.fitBounds(routeLayer.getBounds(), {padding:[36,36]});
+      await drawRoute(routeCoords, a, b);
+      if (!routeLayer || typeof routeLayer.getBounds !== 'function') throw new Error('La ruta se calculó, pero no se pudo dibujar sobre el mapa.');
+      const bounds = routeLayer.getBounds();
+      if (map) map.fitBounds(bounds, {padding:[36,36]});
+      else glMap.fitBounds(bounds, {padding:[36,36], duration:650});
       setTimeout(()=>map.invalidateSize(),180);setTimeout(()=>map.invalidateSize(),650);
       $("trip360Distance").textContent=formatDistance(route.distance);
       $("trip360Duration").textContent=Math.round(route.duration/60)+" min";
@@ -336,7 +350,7 @@
       routeSteps = route.legs.flatMap(leg => leg.steps || []).filter(step => step.maneuver);
       nextStep = 0; roadHazards = []; lastHazardFetch = 0; hazardAlerts.clear();
       if (routeLayer) routeLayer.remove();
-      drawRoute(routeCoords, pos, routeDestination);
+      await drawRoute(routeCoords, pos, routeDestination);
       if (map && routeLayer) map.fitBounds(routeLayer.getBounds(), { padding: [36,36] });
       $("trip360Distance").textContent = formatDistance(route.distance);
       $("trip360Duration").textContent = Math.round(route.duration / 60) + " min";
