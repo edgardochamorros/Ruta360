@@ -1,8 +1,8 @@
 /* RUTA 360 - Service Worker */
-const CACHE_NAME = "ruta360-v30";
+const CACHE_NAME = "ruta360-v31";
 const APP_FILES = [
   "./","./index.html","./style.css","./style_additions.css",
-  "./app.js","./sos-push.js","./supabase.js","./vehicles.js","./trip-mode.js","./manifest.json",
+  "./app.js","./sos-push.js","./supabase.js","./vehicles.js","./trip-mode.js","./radio-persistence.js","./manifest.json",
   "./icon-192.png","./icon-512.png"
 ];
 self.addEventListener("install", event => {
