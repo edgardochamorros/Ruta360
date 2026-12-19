@@ -15,10 +15,10 @@
 
   const style = document.createElement("style");
   style.textContent = `
-    .trip360-panel{margin:20px 0;padding:17px;border:1px solid rgba(57,229,237,.35);border-radius:18px;background:linear-gradient(145deg,rgba(9,31,51,.98),rgba(3,13,27,.98))}
-    .trip360-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.trip360-kicker{display:block;color:#65e5e9;font-size:9px;font-weight:800;letter-spacing:1.5px}.trip360-head h3{margin:5px 0;color:#f0fcff;font-size:17px}.trip360-pill{padding:7px 10px;border:1px solid rgba(57,229,237,.4);border-radius:30px;color:#72f0e5;font-size:9px;font-weight:800}
-    .trip360-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}.trip360-stat{padding:12px;border:1px solid rgba(57,229,237,.18);border-radius:11px;background:#061729}.trip360-stat small{display:block;color:#8eabba;font-size:9px}.trip360-stat strong{display:block;margin-top:4px;color:#effcff;font-size:17px}
-    .trip360-map-wrap{position:relative}.trip360-map{height:430px;min-height:320px;border:1px solid rgba(57,229,237,.3);border-radius:14px;overflow:hidden;background:#091827}.trip360-map-tools{position:absolute;z-index:5;right:12px;bottom:12px;display:flex;gap:7px}.trip360-map-tools button{border:1px solid rgba(90,220,240,.55);border-radius:9px;padding:10px 12px;background:rgba(4,17,31,.92);color:#dffcff;font-size:10px;font-weight:800;backdrop-filter:blur(8px)}.trip360-map:fullscreen{width:100vw;height:100dvh;min-height:100dvh;border:0;border-radius:0;background:#061321}.trip360-map:-webkit-full-screen{width:100vw;height:100vh;min-height:100vh;border:0;border-radius:0;background:#061321}.trip360-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.trip360-actions button{margin:0;min-height:46px}.trip360-guidance{margin:12px 0;padding:14px;border-left:3px solid #35dce5;border-radius:9px;background:rgba(27,91,111,.2);color:#e9fbff;font-size:13px;line-height:1.5}.trip360-note{color:#a9c3d2;font-size:10px;line-height:1.5}.trip360-danger{color:#ffb6a9}.trip360-panel button:disabled{opacity:.45}
+    .trip360-panel{margin:20px 0;padding:17px;border:1px solid rgba(91,145,166,.22);border-radius:18px;background:linear-gradient(145deg,rgba(13,29,43,.98),rgba(8,19,31,.98))}
+    .trip360-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.trip360-kicker{display:block;color:#8eafb9;font-size:9px;font-weight:800;letter-spacing:1.5px}.trip360-head h3{margin:5px 0;color:#e2ebef;font-size:17px}.trip360-pill{padding:7px 10px;border:1px solid rgba(91,145,166,.28);border-radius:30px;color:#a9c5cb;font-size:9px;font-weight:800}
+    .trip360-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}.trip360-stat{padding:12px;border:1px solid rgba(91,145,166,.16);border-radius:11px;background:#101f2c}.trip360-stat small{display:block;color:#8eabba;font-size:9px}.trip360-stat strong{display:block;margin-top:4px;color:#e5edf0;font-size:17px}
+    .trip360-map-wrap{position:relative}.trip360-map{height:430px;min-height:320px;border:1px solid rgba(91,145,166,.24);border-radius:14px;overflow:hidden;background:#091827}.trip360-map-tools{position:absolute;z-index:5;right:12px;bottom:12px;display:flex;gap:7px}.trip360-map-tools button{border:1px solid rgba(113,158,174,.38);border-radius:9px;padding:10px 12px;background:rgba(12,27,40,.94);color:#dce7eb;font-size:10px;font-weight:800;backdrop-filter:blur(8px)}.trip360-map:fullscreen{width:100vw;height:100dvh;min-height:100dvh;border:0;border-radius:0;background:#061321}.trip360-map:-webkit-full-screen{width:100vw;height:100vh;min-height:100vh;border:0;border-radius:0;background:#061321}.trip360-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.trip360-actions button{margin:0;min-height:46px}.trip360-guidance{margin:12px 0;padding:14px;border-left:3px solid #6e9eae;border-radius:9px;background:rgba(47,79,94,.22);color:#dce7eb;font-size:13px;line-height:1.5}.trip360-note{color:#9aadb8;font-size:10px;line-height:1.5}.trip360-danger{color:#ffb6a9}.trip360-panel button:disabled{opacity:.45}
     @media(max-width:420px){.trip360-map{height:360px}.trip360-head{align-items:flex-start}.trip360-grid{gap:7px}}
   `;
   document.head.appendChild(style);
@@ -87,7 +87,7 @@
 
   function makePointMarker(label, color) {
     const el = document.createElement("div");
-    el.style.cssText = "width:16px;height:16px;border-radius:50%;background:"+color+";border:3px solid #fff;box-shadow:0 2px 12px #0009,0 0 14px "+color+";position:relative";
+    el.style.cssText = "width:16px;height:16px;border-radius:50%;background:"+color+";border:3px solid #fff;box-shadow:0 2px 8px #0008+";position:relative";
     el.setAttribute("aria-label", label);
     return el;
   }
@@ -115,8 +115,8 @@
     glMap.addLayer({
       id: "r360-route-line", type: "line", source: "r360-route",
       layout: { "line-join": "round", "line-cap": "round" },
-      paint: { "line-color": "#16c9ed", "line-width": 6, "line-opacity": .96,
-        "line-blur": .35 }
+      paint: { "line-color": "#438da8", "line-width": 5, "line-opacity": .92,
+        "line-blur": 0 }
     });
     if (origin) originMarker = new maplibregl.Marker({element:makePointMarker("Origen","#24d69a"),anchor:"center"})
       .setLngLat([origin[1],origin[0]]).setPopup(new maplibregl.Popup({offset:12}).setText("Origen")).addTo(glMap);
@@ -379,7 +379,7 @@
       const point=[pos[1],pos[0]];
       if(!userMarker){
         const el=document.createElement("div");
-        el.style.cssText="width:22px;height:22px;border-radius:50%;background:#20c8f2;border:4px solid #fff;box-shadow:0 0 0 7px rgba(32,200,242,.2),0 0 22px rgba(32,200,242,.8)";
+        el.style.cssText="width:22px;height:22px;border-radius:50%;background:#438da8;border:3px solid #f4f7f8;box-shadow:0 0 0 5px rgba(67,141,168,.16)";
         userMarker=new maplibregl.Marker({element:el,anchor:"center"}).setLngLat(point).addTo(glMap);
       } else userMarker.setLngLat(point);
       if(active&&followVehicle&&Date.now()-lastFollowAt>700) {
