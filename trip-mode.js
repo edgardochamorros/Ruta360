@@ -87,7 +87,7 @@
 
   function makePointMarker(label, color) {
     const el = document.createElement("div");
-    el.style.cssText = "width:16px;height:16px;border-radius:50%;background:"+color+";border:3px solid #fff;box-shadow:0 2px 8px #0008+";position:relative";
+    el.style.cssText = "width:16px;height:16px;border-radius:50%;background:"+color+";border:3px solid #fff;box-shadow:0 2px 8px #0008;position:relative";
     el.setAttribute("aria-label", label);
     return el;
   }
