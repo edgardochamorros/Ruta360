@@ -407,6 +407,8 @@ document.addEventListener("DOMContentLoaded", () => {
     updateRadiusChoice();
     initializeTripReadiness();
     initializeOfflineNavigation();
+    const originField=$("tripOrigin");
+    if(originField){originField.value="Mi ubicación actual";originField.readOnly=true;originField.required=false;originField.placeholder="Se detecta automáticamente por GPS";originField.setAttribute("aria-label","Origen: ubicación GPS actual");}
     form.addEventListener("submit", async event => {
       event.preventDefault();
       const feedback = $("tripFeedback");
@@ -420,7 +422,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const trip = {
           user_id: userData.user.id,
           route_name: $("tripName").value.trim(),
-          origin: $("tripOrigin").value.trim(),
+          origin: "Mi ubicación actual",
           destination: $("tripDestination").value.trim(),
           departure_date: $("tripDate").value || null,
           notes: $("tripNotes").value.trim() || null
@@ -428,6 +430,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const { error } = await window.RUTA360.supabase.from("trips").insert(trip);
         if (error) throw error;
         form.reset();
+        if(originField){originField.value="Mi ubicación actual";originField.readOnly=true;}
         feedback.textContent = "¡Viaje guardado correctamente!";
         await loadTrips();
       } catch (error) {
