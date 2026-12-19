@@ -21,7 +21,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const normalized = ((heading % 360) + 360) % 360;
     const labels = ["N","NE","E","SE","S","SO","O","NO"];
     const label = labels[Math.round(normalized / 45) % 8];
-    if (compassRose) compassRose.style.setProperty("--compass-heading", (-normalized) + "deg");
+    if (compassRose) compassRose.style.transform = "rotate(" + (-normalized) + "deg)";
     if (compassDegrees) compassDegrees.textContent = String(Math.round(normalized)).padStart(3,"0") + "°";
     if (compassDirection) compassDirection.textContent = label;
     if (compassStatus) compassStatus.textContent = "BRÚJULA ACTIVA · RUMBO " + label + " · " + Math.round(normalized) + "°";
