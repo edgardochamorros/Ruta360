@@ -298,3 +298,66 @@ button:disabled { opacity:.6; cursor:wait; }
 .maintenance-push-setup strong{color:#8feaff;font-size:11px;letter-spacing:1px}
 .maintenance-push-setup p{margin:0}
 .maintenance-push-setup small{overflow-wrap:anywhere}
+
+
+
+/* ===== EN RUTA · ACABADO SOBRIO / NAVEGADOR PREMIUM ===== */
+:root {
+  --turquoise: #83aebe !important;
+  --blue: #527f9c !important;
+  --border: rgba(128,163,181,.16) !important;
+  --panel: #0b1726;
+  --panel-light: #112238;
+}
+body {
+  background: radial-gradient(ellipse at 50% 0%, rgba(35,65,91,.24), transparent 52%), #070e18 !important;
+}
+.top-header,.hero,.module-view,.auth-card,.trip-form,.trips-list,
+.info-tile,.warning-panel,.trip-card,.trip-ready-panel,.offline-nav-panel,
+.radio-console,.medical-card,.assistance-card {
+  box-shadow: 0 10px 28px rgba(0,0,0,.20) !important;
+  border-color: rgba(128,163,181,.16) !important;
+}
+.brand-icon,.auth-orbit,.road-visual,.road-circle {
+  box-shadow: none !important;
+}
+.brand-icon,.road-symbol,.hero h2 span {
+  text-shadow: none !important;
+}
+.status-light { box-shadow: none !important; background:#83aebe !important; }
+.primary-button {
+  background: linear-gradient(110deg,#315d7d,#477f98) !important;
+  box-shadow: none !important;
+  border: 1px solid rgba(153,190,207,.22) !important;
+}
+.secondary-button,.text-button,.logout-button,.back-button {
+  color:#a8c2d0 !important;
+  border-color:rgba(128,163,181,.22) !important;
+  box-shadow:none !important;
+}
+.menu-card {
+  background:linear-gradient(145deg,#112238,#0b1726) !important;
+  border-color:rgba(128,163,181,.16) !important;
+  box-shadow:none !important;
+}
+.menu-card:hover {
+  transform:translateY(-2px) !important;
+  border-color:rgba(128,163,181,.34) !important;
+  box-shadow:0 8px 20px rgba(0,0,0,.18) !important;
+}
+.trip-form input:focus,.trip-form textarea:focus,.auth-card input:focus {
+  border-color:#789daf !important;
+  box-shadow:0 0 0 2px rgba(120,157,175,.10) !important;
+}
+.trip-form h3,.trips-list h3,.info-tile strong,.section-heading span,
+.connection-status,.welcome-label,.eyebrow,.auth-brand span {
+  color:#91b0c0 !important;
+}
+.trip-ready-count,.trip-ready-track span { box-shadow:none !important; }
+.road-circle { animation:none !important; border-color:rgba(131,174,190,.45) !important; }
+.road-visual { background:radial-gradient(circle,#14283a,#0a1421 72%) !important; border-color:rgba(131,174,190,.20) !important; }
+.sos-button { box-shadow:none !important; }
+* { text-shadow:none; }
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after { animation:none !important; transition:none !important; }
+}
