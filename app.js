@@ -89,6 +89,7 @@ document.addEventListener("DOMContentLoaded", () => {
         </form>
         <div class="trips-list" id="savedTripsScreen">
           <h3>¿QUÉ VIAJE VAS A REALIZAR?</h3>
+          <button class="secondary-button trips-refresh" type="button" data-refresh-trips>ACTUALIZAR VIAJES</button>
           <div id="tripsList"><p class="module-note">Cargando tus viajes...</p></div>
         </div>
       </div>` },
@@ -438,6 +439,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
     $("tripsList").addEventListener("click", async event => {
+      if(event.target.closest("[data-refresh-trips]")){await loadTrips();return;}
       const selectButton = event.target.closest("[data-select-trip]");
       if (selectButton) {
         const tripId = selectButton.dataset.selectTrip;
@@ -451,13 +453,25 @@ document.addEventListener("DOMContentLoaded", () => {
             .eq("id", tripId).eq("user_id", userData.user.id).single();
           if (error) throw error;
           openModule("viajes", "start");
-          requestAnimationFrame(() => {
-            const form=$("tripForm"), savedScreen=$("savedTripsScreen");
-            if(form) form.hidden=false;
-            if(savedScreen) savedScreen.hidden=true;
-            if (window.RUTA360TripMode?.loadSavedTrip) window.RUTA360TripMode.loadSavedTrip(trip);
-            else $("tripFeedback").textContent = "El módulo de navegación todavía está cargando. Vuelve a pulsar el viaje.";
-          });
+          const feedback=$("tripFeedback");
+          if(feedback)feedback.textContent="Preparando tu viaje y cargando la navegación...";
+          const form=$("tripForm"), savedScreen=$("savedTripsScreen");
+          if(form)form.hidden=false;
+          if(savedScreen)savedScreen.hidden=true;
+          let attempts=0;
+          const deliverTrip=()=>{
+            const tripMode=window.RUTA360TripMode;
+            if(tripMode && typeof tripMode.loadSavedTrip==="function"){
+              tripMode.loadSavedTrip(trip).catch(error=>{
+                if(feedback)feedback.textContent="El viaje se cargó, pero no se pudo calcular la ruta: "+(error.message||"comprueba tu conexión.");
+              });
+              return;
+            }
+            attempts++;
+            if(attempts<30){setTimeout(deliverTrip,100);return;}
+            if(feedback)feedback.textContent="La navegación no terminó de iniciar. Vuelve al centro de control y entra otra vez en Iniciar viaje.";
+          };
+          setTimeout(deliverTrip,0);
         } catch (error) {
           alert(error.message || "No se pudo cargar el viaje guardado.");
         }
