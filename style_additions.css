@@ -410,3 +410,51 @@ body {
 .hero-north-pointer{position:absolute;z-index:4;top:-5px;left:50%;transform:translateX(-50%);font-size:12px;color:#78e4df;text-shadow:0 0 5px rgba(57,219,222,.25)}
 @media(max-width:750px){.road-visual{width:220px;height:220px}.road-circle.compass-in-hero{width:190px;height:190px}}
 @media(max-width:390px){.road-visual{width:200px;height:200px}.road-circle.compass-in-hero{width:176px;height:176px}}
+
+
+/* RUTA 360 · Sistema cromático funcional para botones */
+:root{
+ --r360-action-blue:#1678d3;
+ --r360-action-blue-hi:#258fe8;
+ --r360-action-teal:#159b91;
+ --r360-action-teal-hi:#20b5a7;
+ --r360-action-amber:#bd7620;
+ --r360-action-amber-hi:#d99232;
+ --r360-action-red:#c8324c;
+ --r360-action-red-hi:#e34a61;
+ --r360-neutral:#34485a;
+}
+/* Acción principal: iniciar, calcular, continuar y guardar */
+button.primary-button,.primary-button,button.btn-primary,.btn-primary,
+button[type="submit"],.start-trip-button,.calculate-route-button{
+ background:linear-gradient(180deg,var(--r360-action-blue-hi),var(--r360-action-blue))!important;
+ border:1px solid rgba(108,184,245,.55)!important;color:#fff!important;
+ box-shadow:0 3px 10px rgba(22,120,211,.19)!important;
+ text-shadow:none!important
+}
+/* Activar / confirmar / registro */
+button.success-button,.success-button,.activate-button,.gps-start-button{
+ background:linear-gradient(180deg,var(--r360-action-teal-hi),var(--r360-action-teal))!important;
+ border:1px solid rgba(112,224,210,.42)!important;color:#fff!important;
+ box-shadow:0 3px 10px rgba(21,155,145,.17)!important
+}
+/* Detener / cancelar: ámbar para distinguirlo de SOS */
+button.stop-button,.stop-button,button.danger-outline,.danger-outline,
+button[data-action="stop"],button[id*="stop"],button[class*="stop"]{
+ background:linear-gradient(180deg,var(--r360-action-amber-hi),var(--r360-action-amber))!important;
+ border:1px solid rgba(255,202,123,.48)!important;color:#fff!important;
+ box-shadow:0 3px 10px rgba(189,118,32,.18)!important
+}
+/* SOS y emergencias mantienen el rojo reservado */
+button.sos-button,.sos-button,.emergency-button{
+ background:linear-gradient(180deg,var(--r360-action-red-hi),var(--r360-action-red))!important;
+ border:1px solid rgba(255,143,159,.55)!important;color:#fff!important
+}
+/* Secundarios: gris pizarra para descansar del azul */
+button.secondary-button,.secondary-button,button:not([class]){
+ background:linear-gradient(180deg,#40566a,#304354)!important;
+ border:1px solid rgba(169,190,205,.25)!important;color:#edf3f7!important;
+ box-shadow:0 2px 7px rgba(0,0,0,.16)!important
+}
+button.primary-button:hover,.primary-button:hover,button[type="submit"]:hover{filter:brightness(1.08)}
+button:disabled,.button:disabled{filter:saturate(.45);opacity:.55;box-shadow:none!important}
