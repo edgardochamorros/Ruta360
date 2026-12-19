@@ -406,21 +406,35 @@
     const elapsed=Date.now()-tripStartedAt;
     if(elapsed>2*60*60*1000&&Date.now()-lastRestReminder>2*60*60*1000){lastRestReminder=Date.now();say("Llevas cerca de dos horas de viaje. Cuando sea seguro, considera hacer una pausa y descansar.");}
   }
-  function startTrip() {
+  async function startTrip() {
+    const button=$("trip360Start"),stop=$("trip360Stop");
     const checks=[...document.querySelectorAll("[data-trip-check]")];
     const done=checks.length&&checks.every(c=>c.checked);
     if(!done){say("Antes de iniciar, completa la revisión de seguridad. Marca cada punto solo después de comprobarlo.");return;}
     if(!routeCoords.length){say("Primero calcula la ruta entre origen y destino.");return;}
-    if(!navigator.geolocation){say("Este dispositivo no ofrece GPS en el navegador.");return;}
-    if(!window.isSecureContext){say("El GPS requiere una conexión segura HTTPS.");return;}
-    watchId=navigator.geolocation.watchPosition(updatePosition,error=>{
-      const msg=error.code===1?"Permiso GPS denegado. Autoriza la ubicación en el navegador.":"No se pudo obtener GPS. Comprueba la señal y el permiso.";
-      setStatus(msg);
-    },{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
-    active=true;tripStartedAt=Date.now();lastRestReminder=tripStartedAt;lastFollowAt=0;
-    $("trip360Start").disabled=true;$("trip360Stop").disabled=false;
-    setStatus("VIAJE ACTIVO · GPS EN SEGUIMIENTO · MAPA SIGUIENDO TU RUMBO");say("Modo Viaje 360 iniciado. El mapa seguirá tu posición y orientación. Conduce con atención y sigue la señalización vial.");
-    if(map){setTimeout(()=>{map.invalidateSize();if(lastPosition)map.setView(lastPosition,16);},250);}
+    if(!navigator.geolocation){setStatus("Este dispositivo no ofrece GPS en el navegador.");return;}
+    if(!window.isSecureContext){setStatus("El GPS requiere una conexión segura HTTPS.");return;}
+    if(active)return;
+    button.disabled=true;setStatus("Comprobando permiso y señal GPS...");
+    try {
+      const initial=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,maximumAge:5000,timeout:18000}));
+      active=true;tripStartedAt=Date.now();lastRestReminder=tripStartedAt;lastFollowAt=0;lastPosition=null;
+      updatePosition(initial);
+      watchId=navigator.geolocation.watchPosition(updatePosition,error=>{
+        const messages={1:"Permiso GPS denegado. Autoriza la ubicación en el navegador.",2:"Se perdió la señal GPS. Busca un lugar despejado y vuelve a intentar.",3:"El GPS está tardando demasiado. Comprueba la señal."};
+        setStatus(messages[error.code]||"Se interrumpió el GPS: "+(error.message||"error desconocido"));
+        if(error.code===1)stopTrip();
+      },{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+      stop.disabled=false;button.disabled=true;
+      setStatus("VIAJE ACTIVO · GPS CONFIRMADO · MAPA SIGUIENDO TU RUMBO");
+      say("Modo Viaje 360 activado. GPS conectado. Sigue la ruta y respeta la señalización vial.");
+      if(map)setTimeout(()=>{map.invalidateSize();if(lastPosition)map.setView(lastPosition,16);},250);
+    } catch(error) {
+      active=false;watchId=null;button.disabled=false;stop.disabled=true;
+      const messages={1:"Permiso GPS denegado. Autoriza la ubicación para iniciar el viaje.",2:"No se pudo obtener señal GPS. Prueba en un lugar despejado.",3:"El GPS agotó el tiempo de espera. Vuelve a intentarlo."};
+      setStatus(messages[error.code]||"No se pudo iniciar la navegación: "+(error.message||"error desconocido"));
+      const guidance=$("trip360Guidance");if(guidance)guidance.textContent="La ruta sigue preparada. Revisa el permiso de ubicación y vuelve a iniciar.";
+    }
   }
   function stopTrip() {
     if(watchId!==null)navigator.geolocation.clearWatch(watchId);
