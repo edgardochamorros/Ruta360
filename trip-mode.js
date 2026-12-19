@@ -448,7 +448,7 @@
     $("trip360Stop").addEventListener("click",stopTrip);
     $("trip360Recenter").addEventListener("click",()=>{if(lastPosition){if(map3dActive&&map3d)map3d.easeTo({center:[lastPosition[1],lastPosition[0]],zoom:16,pitch:65,bearing:lastHeading===null?map3d.getBearing():-lastHeading});else if(map){map.setView(lastPosition,16);map.invalidateSize(true);if(lastHeading!==null)map.setBearing(-lastHeading,{animate:true,duration:.35});}}else say("Todavía no hay una posición GPS.");});
     $("trip360Fullscreen").addEventListener("click",async()=>{
-      const mapElement=$("trip360Map");
+      const mapElement=map3dActive?$("trip360Map3D"):$("trip360Map");
       try{
         if(document.fullscreenElement===mapElement){await document.exitFullscreen();}
         else if(mapElement.requestFullscreen){await mapElement.requestFullscreen();}
