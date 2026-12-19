@@ -391,3 +391,22 @@ body {
 .compass-calibration span{color:#8296a7;font-size:9px;letter-spacing:.5px;line-height:1.4}
 .compass-calibration button{flex:none;padding:8px 10px;border:1px solid rgba(137,166,185,.25);border-radius:8px;background:#142336;color:#b9c9d4;font-size:9px;font-weight:750;letter-spacing:.4px}
 @media(max-width:420px){.compass-dashboard{padding:7px}.menu-grid{gap:7px}.menu-card{min-height:105px;padding:10px 5px}.menu-icon{width:32px;height:32px;font-size:18px}.menu-card strong{font-size:9px}.menu-card small{font-size:8px}.compass-calibration{align-items:flex-start;flex-direction:column}.compass-calibration button{width:100%}}
+
+/* Brújula principal integrada en el círculo 360° del encabezado */
+.road-visual{border-color:rgba(55,224,224,.22)!important;background:radial-gradient(circle,#142d40 0%,#0a1a2a 68%,#071321 100%)!important;box-shadow:0 0 22px rgba(35,210,215,.075),inset 0 0 24px rgba(55,205,215,.045)!important}
+.road-circle.compass-in-hero{position:relative;width:190px;height:190px;border:1px solid rgba(89,211,215,.34)!important;border-style:solid!important;animation:none!important;background:radial-gradient(circle,#10283b 0 54%,#0a1b2b 55% 100%);box-shadow:inset 0 0 22px rgba(54,213,218,.07),0 0 16px rgba(54,213,218,.07)}
+.hero-compass-dial{position:absolute;inset:7px;border:1px solid rgba(110,196,204,.25);border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(119,204,209,.36) 0deg .7deg,transparent .7deg 15deg);transition:transform .22s ease}
+.hero-compass-dial:before,.hero-compass-dial:after{content:"";position:absolute;inset:13%;border:1px solid rgba(121,194,202,.22);border-radius:50%}
+.hero-compass-dial:after{inset:27%;transform:rotate(45deg);border-radius:2px}
+.hero-cardinal,.hero-intercardinal{position:absolute;z-index:2;color:#a8cbd0;font-weight:800;text-shadow:0 0 5px rgba(57,219,222,.25)}
+.hero-cardinal{font-size:12px}.hero-intercardinal{font-size:7px;color:#789ca7}
+.hero-n{top:3%;left:50%;transform:translateX(-50%);color:#74eeee}.hero-e{right:3%;top:50%;transform:translateY(-50%)}.hero-s{bottom:3%;left:50%;transform:translateX(-50%)}.hero-w{left:3%;top:50%;transform:translateY(-50%)}
+.hero-ne{right:17%;top:17%}.hero-se{right:17%;bottom:17%}.hero-so{left:17%;bottom:17%}.hero-no{left:17%;top:17%}
+.hero-compass-needle{position:absolute;left:50%;top:15%;width:3px;height:35%;border-radius:4px;background:linear-gradient(to bottom,#83f1ec,#3c7f91);transform:translateX(-50%);filter:drop-shadow(0 0 3px rgba(74,225,221,.28))}
+.hero-compass-center{position:absolute;z-index:3;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:74px;height:74px;border:1px solid rgba(103,206,210,.28);border-radius:50%;background:radial-gradient(circle,#183348,#0b1a29);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 0 12px rgba(50,205,210,.08)}
+.hero-compass-center strong{font-size:21px;color:#b8eeeb;line-height:1.1;text-shadow:0 0 5px rgba(55,220,220,.25)}
+.hero-compass-center b{font-size:10px;color:#d4e0e8;letter-spacing:1px}
+.hero-compass-center small{font-size:5px;color:#88a8b5;letter-spacing:.7px;white-space:nowrap;margin-top:3px}
+.hero-north-pointer{position:absolute;z-index:4;top:-5px;left:50%;transform:translateX(-50%);font-size:12px;color:#78e4df;text-shadow:0 0 5px rgba(57,219,222,.25)}
+@media(max-width:750px){.road-visual{width:220px;height:220px}.road-circle.compass-in-hero{width:190px;height:190px}}
+@media(max-width:390px){.road-visual{width:200px;height:200px}.road-circle.compass-in-hero{width:176px;height:176px}}
