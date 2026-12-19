@@ -320,7 +320,7 @@
     panel.innerHTML=`
       <div class="trip360-head"><div><span class="trip360-kicker">RUTA 360 · NAVEGACIÓN ASISTIDA</span><h3>MODO VIAJE 360</h3></div><span class="trip360-pill">GPS EN VIVO</span></div>
       <p class="trip360-note">Calcula una ruta conectada, revisa el mapa y activa el GPS. Las indicaciones por voz son asistenciales; no sustituyen la señalización ni la navegación certificada. Mantén el teléfono montado y no lo manipules mientras conduces.</p>
-      <div class="trip360-actions"><button id="trip360BackToSaved" class="secondary-button" type="button">← MIS VIAJES GUARDADOS</button><button id="trip360Calculate" class="secondary-button" type="button">CALCULAR RUTA</button></div><div class="trip360-actions"><button id="trip360Start" class="primary-button" type="button" disabled>INICIAR VIAJE</button></div>
+      <div class="trip360-actions"><button id="trip360BackToSaved" class="secondary-button" type="button">← MIS VIAJES GUARDADOS</button><button id="trip360Calculate" class="secondary-button" type="button">CALCULAR RUTA</button></div><div class="trip360-actions"><button id="trip360Start" class="primary-button" type="button" disabled>INICIAR VIAJE</button><button id="trip360GoogleMaps" class="secondary-button" type="button">ABRIR NAVEGACIÓN GOOGLE MAPS ↗</button></div>
       <div class="trip360-grid"><div class="trip360-stat"><small>DISTANCIA DE RUTA</small><strong id="trip360Distance">—</strong></div><div class="trip360-stat"><small>TIEMPO ESTIMADO</small><strong id="trip360Duration">—</strong></div><div class="trip360-stat"><small>VELOCIDAD GPS</small><strong id="trip360Speed">—</strong></div><div class="trip360-stat"><small>ESTADO</small><strong id="trip360State">LISTO</strong></div></div>
       <div id="trip360Map" class="trip360-map" role="region" aria-label="Mapa de navegación del viaje"></div>
       <div id="trip360Guidance" class="trip360-guidance" aria-live="polite">Completa origen y destino y calcula tu recorrido.</div>
@@ -339,6 +339,13 @@
     });
     $("trip360Calculate").addEventListener("click",calculateRoute);
     $("trip360Start").addEventListener("click",startTrip);
+    $("trip360GoogleMaps").addEventListener("click",()=>{
+      const origin=$("tripOrigin")?.value.trim();
+      const destination=$("tripDestination")?.value.trim();
+      if(!origin||!destination){say("Completa el origen y destino antes de abrir Google Maps.");return;}
+      const url="https://www.google.com/maps/dir/?api=1&origin="+encodeURIComponent(origin)+"&destination="+encodeURIComponent(destination)+"&travelmode=driving";
+      window.open(url,"_blank","noopener,noreferrer");
+    });
     $("trip360Stop").addEventListener("click",stopTrip);
     $("trip360Recenter").addEventListener("click",()=>{if(map&&lastPosition){map.setView(lastPosition,16);map.invalidateSize(true);if(lastHeading!==null)map.setBearing(-lastHeading,{animate:true,duration:.35});}else say("Todavía no hay una posición GPS.");});
     $("trip360Fullscreen").addEventListener("click",async()=>{
