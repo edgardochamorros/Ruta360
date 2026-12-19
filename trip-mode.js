@@ -87,6 +87,9 @@
       if(status)status.textContent="Cargando motor cartográfico 3D...";
       await loadMapLibre();
       const host=$("trip360Map3D");
+      const twoD=$("trip360Map");
+      if(!host||!twoD)throw new Error("No se encontró el contenedor del mapa.");
+      host.hidden=false;twoD.hidden=true;
       if(!map3d){
         map3d=new maplibregl.Map({
           container:host,
@@ -110,14 +113,14 @@
         });
         map3d.on("error",event=>{if(event?.error&&status)status.textContent="Mapa 3D: "+(event.error.message||"servicio cartográfico temporalmente no disponible");});
       }
-      host.hidden=false;$("trip360Map").hidden=true;map3dActive=true;
+      map3dActive=true;
       if(map)map.invalidateSize(true);
       requestAnimationFrame(()=>map3d.resize());
       draw3DRoute();
       if(lastPosition)update3DPosition(lastPosition,lastHeading);
       if(button)button.textContent="VISTA 2D";
       if(status)status.textContent="Vista 3D activa · edificios y relieve según disponibilidad cartográfica.";
-    }catch(error){if(status)status.textContent=error.message||"No se pudo activar la vista 3D.";}
+    }catch(error){map3dActive=false;const host=$("trip360Map3D"),twoD=$("trip360Map");if(host)host.hidden=true;if(twoD)twoD.hidden=false;if(button)button.textContent="VISTA 3D";if(status)status.textContent=(error.message||"No se pudo activar la vista 3D.")+" Se mantiene el mapa 2D como respaldo.";}
     finally{if(button)button.disabled=false;}
   }
   function disable3DView(){
@@ -187,10 +190,11 @@
       routeLayer=L.polyline(routeCoords,{color:"#21d6df",weight:6,opacity:.9}).addTo(map);
       L.marker(a).addTo(map).bindPopup("Origen");L.marker(b).addTo(map).bindPopup("Destino");
       map.fitBounds(routeLayer.getBounds(),{padding:[24,24]});setTimeout(()=>map.invalidateSize(true),150);setTimeout(()=>map.invalidateSize(true),650);draw3DRoute();
+      await enable3DView();
       $("trip360Distance").textContent=formatDistance(route.distance);
       $("trip360Duration").textContent=Math.round(route.duration/60)+" min";
       $("trip360Guidance").textContent="Ruta calculada. Revisa el trazado y completa la lista de seguridad antes de iniciar.";
-      const allChecks=[...document.querySelectorAll("[data-trip-check]")];$("trip360Start").disabled=!allChecks.length||!allChecks.every(x=>x.checked);setStatus("Ruta lista · datos de OpenStreetMap/OSRM · requiere internet.");
+      const allChecks=[...document.querySelectorAll("[data-trip-check]")];$("trip360Start").disabled=!allChecks.length||!allChecks.every(x=>x.checked); setStatus(map3dActive?"Ruta lista · mapa 3D activo · GPS actual como origen · requiere internet.":"Ruta lista · mapa 2D de respaldo · no se pudo activar la vista 3D.");
     } catch(error){setStatus(error.message||"Error al calcular la ruta.");}
     finally{button.disabled=false;}
   }
@@ -409,7 +413,9 @@
     const form=$("tripForm");
     if (!form || !$("trip360Panel")) { pendingSavedTrip=trip; return; }
     $("tripName").value=trip.route_name||"";
-    $("tripOrigin").value="Mi ubicación actual";\n    $("tripOrigin").readOnly=true;\n    $("tripOrigin").placeholder="Se detecta automáticamente por GPS";
+    $("tripOrigin").value="Mi ubicación actual";
+    $("tripOrigin").readOnly=true;
+    $("tripOrigin").placeholder="Se detecta automáticamente por GPS";
     $("tripDestination").value=trip.destination||"";
     $("tripDate").value=trip.departure_date||"";
     $("tripNotes").value=trip.notes||"";
