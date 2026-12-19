@@ -153,12 +153,12 @@ document.addEventListener("DOMContentLoaded", () => {
         <p id="assistLocationStatus" class="module-note">Puedes buscar por categoría usando tu ubicación actual o explorar el mapa manualmente.</p>
         <button id="assistUseLocation" class="primary-button" type="button">📍 USAR MI UBICACIÓN</button>
         <div class="assist-grid">
-          <a class="assist-link" data-map="taller mecánico" href="https://www.google.com/maps/search/?api=1&query=taller+mecanico" target="_blank" rel="noopener">🔧 Taller mecánico</a>
-          <a class="assist-link" data-map="vulcanización" href="https://www.google.com/maps/search/?api=1&query=vulcanizacion" target="_blank" rel="noopener">🛞 Vulcanización</a>
-          <a class="assist-link" data-map="grúa" href="https://www.google.com/maps/search/?api=1&query=grua+asistencia+vehicular" target="_blank" rel="noopener">🚛 Grúas</a>
-          <a class="assist-link" data-map="baterías automotrices" href="https://www.google.com/maps/search/?api=1&query=baterias+automotrices" target="_blank" rel="noopener">🔋 Baterías</a>
-          <a class="assist-link" data-map="repuestos de motocicleta" href="https://www.google.com/maps/search/?api=1&query=repuestos+motocicleta" target="_blank" rel="noopener">🏍️ Repuestos moto</a>
-          <a class="assist-link" data-map="estaciones de servicio" href="https://www.google.com/maps/search/?api=1&query=estaciones+de+servicio" target="_blank" rel="noopener">⛽ Combustible</a>
+          <a class="assist-link" data-map="taller mecánico" href="https://www.openstreetmap.org/search?query=taller+mecanico" target="_blank" rel="noopener">🔧 Taller mecánico</a>
+          <a class="assist-link" data-map="vulcanización" href="https://www.openstreetmap.org/search?query=vulcanizacion" target="_blank" rel="noopener">🛞 Vulcanización</a>
+          <a class="assist-link" data-map="grúa" href="https://www.openstreetmap.org/search?query=grua+asistencia+vehicular" target="_blank" rel="noopener">🚛 Grúas</a>
+          <a class="assist-link" data-map="baterías automotrices" href="https://www.openstreetmap.org/search?query=baterias+automotrices" target="_blank" rel="noopener">🔋 Baterías</a>
+          <a class="assist-link" data-map="repuestos de motocicleta" href="https://www.openstreetmap.org/search?query=repuestos+motocicleta" target="_blank" rel="noopener">🏍️ Repuestos moto</a>
+          <a class="assist-link" data-map="estaciones de servicio" href="https://www.openstreetmap.org/search?query=estaciones+de+servicio" target="_blank" rel="noopener">⛽ Combustible</a>
         </div>
       </section>
       <section class="assist-panel assist-emergency">
@@ -270,9 +270,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const { latitude, longitude } = position.coords;
         document.querySelectorAll("[data-map]").forEach(link => {
           const query = encodeURIComponent(link.dataset.map);
-          link.href = "https://www.google.com/maps/search/?api=1&query=" + query + "%20cerca%20de%20" + latitude + "," + longitude;
+          link.href = "https://www.openstreetmap.org/search?query=" + query + "%20cerca%20de%20" + latitude + "," + longitude;
         });
-        status.textContent = "Ubicación obtenida. Abre una categoría para ver resultados cercanos en Google Maps.";
+        status.textContent = "Ubicación obtenida. Abre una categoría para ver resultados cercanos en OpenStreetMap.";
         button.textContent = "✓ UBICACIÓN LISTA";
         button.disabled = false;
       }, error => {
@@ -309,8 +309,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       list.innerHTML = data.map(trip => {
-        const mapsUrl = "https://www.google.com/maps/dir/?api=1&origin=" +
-          encodeURIComponent(trip.origin) + "&destination=" + encodeURIComponent(trip.destination);
+        const mapsUrl = "https://www.openstreetmap.org/search?query=" + encodeURIComponent(trip.destination);
         return `<article class="trip-card">
           <div class="trip-card-heading"><strong>${escapeTripText(trip.route_name)}</strong>
           <button class="trip-delete" type="button" data-delete-trip="${escapeTripText(trip.id)}" aria-label="Eliminar viaje">ELIMINAR</button></div>
@@ -946,8 +945,8 @@ document.addEventListener("DOMContentLoaded", () => {
     box.innerHTML=filtered.map(item=>{
       const km=item.distance<1?Math.round(item.distance*1000)+" m":item.distance.toFixed(1)+" km";
       const address=[item.tags["addr:street"],item.tags["addr:housenumber"],item.tags["addr:city"]].filter(Boolean).join(" ");
-      const map="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(item.name+" "+(address||"") )+"&query_place_id=";
       const osm="https://www.openstreetmap.org/"+item.type+"/"+item.id;
+      const map=osm;
       return '<article class="place-result"><div class="place-result-icon">'+item.icon+'</div><div class="place-result-main"><strong>'+placesEscape(item.name)+'</strong><span>'+placesEscape(item.label)+(address?' · '+placesEscape(address):'')+'</span><small>'+km+(item.tags.opening_hours?' · '+placesEscape(item.tags.opening_hours):'')+'</small><div class="place-result-actions"><a href="'+map+'" target="_blank" rel="noopener noreferrer">CÓMO LLEGAR ↗</a><a href="'+osm+'" target="_blank" rel="noopener noreferrer">DATOS OSM ↗</a></div></div></article>';
     }).join("");
   }
@@ -1005,7 +1004,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("placesManualSearch").addEventListener("click",()=>{
       const q=$("placesManual").value.trim();
       if(!q){$("placesManual").focus();return;}
-      window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent("estaciones combustible talleres hospitales farmacias zonas descanso "+q),"_blank","noopener");
+      window.open("https://www.openstreetmap.org/search?query="+encodeURIComponent("estaciones combustible talleres hospitales farmacias zonas descanso "+q),"_blank","noopener");
       $("placesStatus").textContent="Abriendo servicios para: "+q;
     });
     $("placesManual").addEventListener("keydown",e=>{if(e.key==="Enter"){$("placesManualSearch").click();}});
@@ -1119,7 +1118,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const place=[road+km,a.REGION].filter(Boolean).join(" · ");
         const desc=a.DESCRIPCION_DETALLADA||a.TRANSITO||a.RESTRICCION||"La institución no publicó una descripción adicional.";
         const state=[a.ESTADO,a.NIVEL_DE_GRAVEDAD,a.TRANSITO,a.RESTRICCION].filter(Boolean).join(" · ");
-        const x=Number(g.x),y=Number(g.y),map=(Number.isFinite(x)&&Number.isFinite(y))?"https://www.google.com/maps?q="+y+","+x:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(road+" "+(a.REGION||"Chile"));
+        const x=Number(g.x),y=Number(g.y),map=(Number.isFinite(x)&&Number.isFinite(y))?"https://www.openstreetmap.org/?mlat="+y+"&mlon="+x+"#map=15/"+y+"/"+x:"https://www.openstreetmap.org/search?query="+encodeURIComponent(road+" "+(a.REGION||"Chile"));
         return '<article class="road-report-card official-road-card"><div class="road-report-head"><span class="road-report-icon">🏛️</span><div><strong>'+escapeTripText(title)+'</strong><small>MOP · Emergencia oficial · '+officialDate(a.FECHA_EMERGENCIA||a.FECHA_INGRESO)+'</small></div><span class="official-source-tag">OFICIAL</span></div><p class="road-report-place">'+escapeTripText(place)+'</p><small class="road-report-disclaimer">'+roadAlertDistanceLabel(y,x)+'</small><p class="road-report-description">'+escapeTripText(desc)+'</p>'+(state?'<small class="road-report-disclaimer">'+escapeTripText(state)+'</small>':'')+'<a href="'+map+'" target="_blank" rel="noopener noreferrer">VER UBICACIÓN EN MAPA ↗</a></article>';
       }).join("");
       status.textContent=nearby.length+" alertas oficiales dentro de "+center.radiusKm+" km · "+center.zoneLabel+" · "+new Date().toLocaleTimeString("es-CL");
@@ -1156,7 +1155,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const user=await getRoadReportUser();
       list.innerHTML=rows.map(r=>{
         const meta=REPORT_TYPES[r.category]||REPORT_TYPES.other;
-        const mapUrl=(r.latitude!=null&&r.longitude!=null)?"https://www.google.com/maps?q="+r.latitude+","+r.longitude:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(r.road+" "+r.area);
+        const mapUrl=(r.latitude!=null&&r.longitude!=null)?"https://www.openstreetmap.org/?mlat="+r.latitude+"&mlon="+r.longitude+"#map=16/"+r.latitude+"/"+r.longitude:"https://www.openstreetmap.org/search?query="+encodeURIComponent(r.road+" "+r.area);
         const own=r.user_id===user.id;
         return '<article class="road-report-card"><div class="road-report-head"><span class="road-report-icon">'+meta[0]+'</span><div><strong>'+escapeTripText(meta[1])+'</strong><small>'+reportTimeLabel(r.created_at)+'</small></div>'+(own?'<button class="report-delete" type="button" data-delete-report="'+escapeTripText(r.id)+'">ELIMINAR</button>':'')+'</div><p class="road-report-place">'+escapeTripText(r.road)+' · '+escapeTripText(r.area)+'</p><small class="road-report-disclaimer">'+roadAlertDistanceLabel(r.latitude,r.longitude)+'</small><p class="road-report-description">'+escapeTripText(r.description)+'</p><a href="'+mapUrl+'" target="_blank" rel="noopener noreferrer">VER SECTOR EN MAPA ↗</a><small class="road-report-disclaimer">Aviso comunitario no verificado</small></article>';
       }).join("");
