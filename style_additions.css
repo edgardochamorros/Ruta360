@@ -458,3 +458,12 @@ button.secondary-button,.secondary-button,button:not([class]){
 }
 button.primary-button:hover,.primary-button:hover,button[type="submit"]:hover{filter:brightness(1.08)}
 button:disabled,.button:disabled{filter:saturate(.45);opacity:.55;box-shadow:none!important}
+
+
+/* EN RUTA · restauración del logotipo y estado de sesión */
+.top-header .brand-logo{display:block;object-fit:cover;padding:0;border:1px solid rgba(57,229,237,.72);border-radius:14px;box-shadow:0 0 8px rgba(57,229,237,.42),0 0 18px rgba(57,229,237,.2);}
+.top-header .status-light{width:10px;height:10px;margin-right:8px;background:#39ff9b;border:1px solid #c8ffe2;box-shadow:0 0 4px #39ff9b,0 0 10px #39ff9b,0 0 20px rgba(57,255,155,.95),0 0 32px rgba(57,255,155,.55);animation:r360-neon-pulse 1.8s ease-in-out infinite;vertical-align:middle;}
+.top-header .connection-status{display:flex;align-items:center;gap:2px;max-width:min(58vw,390px);}
+.top-header #sessionStatus{display:inline-block;overflow-wrap:anywhere;line-height:1.4;color:#e5fff1;letter-spacing:.45px;font-size:10px;}
+@keyframes r360-neon-pulse{0%,100%{opacity:1;filter:brightness(1); }50%{opacity:.78;filter:brightness(1.35);}}
+@media(max-width:600px){.top-header .connection-status{max-width:65vw}.top-header #sessionStatus{font-size:9px}}
