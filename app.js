@@ -152,8 +152,11 @@ document.addEventListener("DOMContentLoaded", () => {
         <article class="info-tile"><strong>Mantenimiento</strong><span>Registra cambios de aceite, neumáticos, frenos y revisiones.</span></article>
       </div><p class="module-note">Todavía no hay registros cargados en esta pantalla.</p>` },
     comunidad: { icon: "👥", title: "Comunidad", html: `
-      <p>Conecta con otros conductores y organiza salidas en grupo.</p>
-      <div class="info-tile"><strong>Grupos de ruta</strong><span>La creación de grupos y la invitación de participantes se implementarán en esta sección.</span></div>` },
+      <p>Organiza salidas, comparte un código de invitación y coordina a tus compañeros de ruta.</p>
+      <section class="data-form community-groups"><h3>CREAR UN GRUPO DE RUTA</h3><label for="routeGroupName">Nombre del grupo</label><input id="routeGroupName" maxlength="60" placeholder="Ej. Ruta al altiplano"><button id="routeGroupCreate" class="primary-button" type="button">CREAR GRUPO</button><p id="routeGroupCreateFeedback" class="module-note" role="status"></p></section>
+      <section class="data-form community-groups"><h3>UNIRME A UN GRUPO</h3><label for="routeGroupInvite">Código de invitación</label><input id="routeGroupInvite" maxlength="8" autocapitalize="characters" placeholder="Ej. K7M4P9Q2"><button id="routeGroupJoin" class="secondary-button" type="button">UNIRME AL GRUPO</button><p id="routeGroupJoinFeedback" class="module-note" role="status"></p></section>
+      <section class="community-groups"><div class="alerts-feed-heading"><h3>MIS GRUPOS</h3><button id="routeGroupsRefresh" class="secondary-button" type="button">↻ ACTUALIZAR</button></div><div id="routeGroupsList" class="alerts-list"><p class="module-note">Cargando grupos...</p></div></section>
+      <p class="module-note">Comparte el código solo con las personas que quieras invitar. La ubicación de cada integrante no se comparte automáticamente.</p>` },
     radio: { icon: "📡", title: "Radio de ruta", html: `
       <p>Comunicación de voz en tiempo real para coordinar viajes grupales. Funciona por internet; no reemplaza una radio VHF física ni las comunicaciones de emergencia.</p>
       <section class="radio-console">
@@ -306,6 +309,71 @@ document.addEventListener("DOMContentLoaded", () => {
         <p class="module-note alerts-safety-note">Conduce atento y no manipules el teléfono al volante. No publiques datos personales, patentes de terceros ni ubicaciones exactas en tiempo real de controles policiales. Los avisos de fiscalización se limitan a información general u oficial.</p>
       </section>` }
   };
+
+  async function initializeCommunity() {
+    const create=$("routeGroupCreate");
+    if(!create||create.dataset.ready==="true")return;
+    create.dataset.ready="true";
+    const db=window.RUTA360.supabase,list=$("routeGroupsList");
+    const feedback=(id,message)=>{const el=$(id);if(el)el.textContent=message;};
+    const getUser=async()=>{const {data,error}=await db.auth.getUser();if(error)throw error;if(!data.user)throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");return data.user;};
+    const load=async()=>{
+      list.innerHTML='<p class="module-note">Cargando tus grupos...</p>';
+      try{
+        const me=await getUser();
+        const {data,error}=await db.from("route_group_members").select("group_id,role,joined_at,route_groups(id,name,invite_code,owner_id,created_at)").eq("user_id",me.id).order("joined_at",{ascending:false});
+        if(error)throw error;
+        const groups=(data||[]).map(row=>row.route_groups).filter(Boolean);
+        if(!groups.length){list.innerHTML='<p class="module-note">Todavía no perteneces a ningún grupo. Crea uno o ingresa un código.</p>';return;}
+        list.innerHTML=groups.map(g=>'<article class="road-report-card"><div class="road-report-head"><strong>'+escapeTripText(g.name)+'</strong><span class="official-source-tag">GRUPO</span></div><p class="road-report-place">Código: <strong>'+escapeTripText(g.invite_code)+'</strong></p><div class="trip360-actions"><button class="secondary-button" type="button" data-copy-route-code="'+escapeTripText(g.invite_code)+'">COPIAR INVITACIÓN</button><button class="secondary-button" type="button" data-route-group-members="'+escapeTripText(g.id)+'">VER INTEGRANTES</button></div><div id="routeGroupMembers-'+escapeTripText(g.id)+'" class="module-note"></div></article>').join("");
+      }catch(error){list.innerHTML='<p class="module-note">No se pudieron cargar grupos: '+escapeTripText(error.message||"Error")+'. Ejecuta la migración de grupos en Supabase.</p>';}
+    };
+    create.addEventListener("click",async()=>{
+      const name=$("routeGroupName").value.trim();
+      if(name.length<3){feedback("routeGroupCreateFeedback","Escribe un nombre de al menos 3 caracteres.");return;}
+      create.disabled=true;feedback("routeGroupCreateFeedback","Creando grupo...");
+      try{
+        const me=await getUser(),chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",bytes=new Uint8Array(8);
+        crypto.getRandomValues(bytes);
+        const code=Array.from(bytes,b=>chars[b%chars.length]).join("");
+        const {data:group,error}=await db.from("route_groups").insert({owner_id:me.id,name,invite_code:code}).select("id").single();
+        if(error)throw error;
+        const {error:memberError}=await db.from("route_group_members").insert({group_id:group.id,user_id:me.id,role:"owner"});
+        if(memberError)throw memberError;
+        $("routeGroupName").value="";
+        feedback("routeGroupCreateFeedback","Grupo creado. Código de invitación: "+code);
+        await load();
+      }catch(error){feedback("routeGroupCreateFeedback","No se pudo crear: "+(error.message||"Error")+". Ejecuta supabase/migrations/20261219_route_groups_and_police_alerts.sql en Supabase.");}
+      finally{create.disabled=false;}
+    });
+    $("routeGroupJoin").addEventListener("click",async()=>{
+      const button=$("routeGroupJoin"),code=$("routeGroupInvite").value.trim().toUpperCase();
+      if(!/^[A-HJ-NP-Z2-9]{8}$/.test(code)){feedback("routeGroupJoinFeedback","Ingresa un código válido de 8 caracteres.");return;}
+      button.disabled=true;feedback("routeGroupJoinFeedback","Validando invitación...");
+      try{
+        await getUser();
+        const {error}=await db.rpc("join_route_group",{p_invite_code:code});
+        if(error)throw error;
+        $("routeGroupInvite").value="";
+        feedback("routeGroupJoinFeedback","Te uniste al grupo correctamente.");
+        await load();
+      }catch(error){feedback("routeGroupJoinFeedback","No se pudo ingresar: "+(error.message||"Código inválido o grupo no disponible."));}
+      finally{button.disabled=false;}
+    });
+    $("routeGroupsRefresh").addEventListener("click",load);
+    list.addEventListener("click",async event=>{
+      const copy=event.target.closest("[data-copy-route-code]");
+      if(copy){try{await navigator.clipboard.writeText(copy.dataset.copyRouteCode);copy.textContent="COPIADO";}catch(error){prompt("Copia este código de invitación:",copy.dataset.copyRouteCode);}return;}
+      const members=event.target.closest("[data-route-group-members]");
+      if(members){
+        const target=$("routeGroupMembers-"+members.dataset.routeGroupMembers);
+        target.textContent="Consultando integrantes...";
+        try{const {data,error}=await db.from("route_group_members").select("role,joined_at").eq("group_id",members.dataset.routeGroupMembers).order("joined_at",{ascending:true});if(error)throw error;target.textContent=(data||[]).length+" integrante(s) · "+(data||[]).map(x=>x.role==="owner"?"Administrador":"Conductor").join(" · ");}
+        catch(error){target.textContent="No se pudieron consultar integrantes: "+error.message;}
+      }
+    });
+    await load();
+  }
 
   function initializeAssistance() {
     const button = $("assistUseLocation");
@@ -1337,6 +1405,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (savedScreen) savedScreen.hidden = tripView !== "select";
       initializeTrips();
     }
+    if (key === "comunidad") initializeCommunity();
     if (key === "perfil") initializeProfile();
     if (key === "emergencia") initializeMedical();
     if (key === "radio") initializeRadio();
