@@ -7,7 +7,7 @@
   const $ = id => document.getElementById(id);
   let map, routeLayer, userMarker, watchId = null, routeSteps = [], routeCoords = [], nextStep = 0;
   let lastAlertAt = 0, lastPosition = null, lastRestReminder = 0, tripStartedAt = 0;
-  let active = false, mapLibreLoading = null, glMap = null, mapMode = "3d", originMarker = null, destinationMarker = null;
+  let active = false, followVehicle = true, mapLibreLoading = null, glMap = null, mapMode = "3d", originMarker = null, destinationMarker = null;
   let lastHeading = null, lastFollowAt = 0, lastRerouteAt = 0, routeDestination = null;
   /* RUTA360_PROXIMITY_ALERTS_V1 */
   let routeCumulative = [], roadHazards = [], lastHazardFetch = 0;
@@ -356,7 +356,7 @@
         el.style.cssText="width:22px;height:22px;border-radius:50%;background:#20c8f2;border:4px solid #fff;box-shadow:0 0 0 7px rgba(32,200,242,.2),0 0 22px rgba(32,200,242,.8)";
         userMarker=new maplibregl.Marker({element:el,anchor:"center"}).setLngLat(point).addTo(glMap);
       } else userMarker.setLngLat(point);
-      if(active&&Date.now()-lastFollowAt>700) {
+      if(active&&followVehicle&&Date.now()-lastFollowAt>700) {
         lastFollowAt=Date.now();
         glMap.easeTo({center:point,zoom:16,pitch:mapMode==="3d"?64:0,duration:450});
       }
@@ -456,7 +456,7 @@
     });
     $("trip360Calculate").addEventListener("click",calculateRoute);
     $("trip360ViewToggle").addEventListener("click",()=>setMapMode(mapMode==="3d"?"2d":"3d"));
-    $("trip360FollowToggle").addEventListener("click",()=>{if(!lastPosition){say("Activa el GPS para seguir tu posición.");return;}active=!active;$("trip360FollowToggle").textContent=active?"SEGUIMIENTO ACTIVO":"SEGUIR VEHÍCULO";if(active)map?.setView(lastPosition,16);});
+    $("trip360FollowToggle").addEventListener("click",()=>{followVehicle=!followVehicle;$("trip360FollowToggle").textContent=followVehicle?"SEGUIR VEHÍCULO":"SEGUIMIENTO PAUSADO";if(followVehicle&&lastPosition&&map)map.setView(lastPosition,16);});
     $("trip360Start").addEventListener("click",startTrip);
     $("trip360Stop").addEventListener("click",stopTrip);
     $("trip360Recenter").addEventListener("click",()=>{if(map&&lastPosition){map.setView(lastPosition,16);map.invalidateSize();if(lastHeading!==null&&glMap)glMap.easeTo({bearing:lastHeading,pitch:mapMode==="3d"?64:0,duration:350});}else say("Todavía no hay una posición GPS.");});
