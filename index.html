@@ -66,14 +66,24 @@
               <button class="sos-button" id="sosButton" type="button">SOS</button>
             </div>
           </div>
-          <div class="road-visual"><div class="road-circle"><div class="road-symbol">360°</div><span>CONTROL TOTAL</span></div></div>
+          <div class="road-visual">
+            <div class="road-circle compass-in-hero">
+              <div class="hero-compass-dial" id="compassRose" aria-label="Brújula electrónica">
+                <span class="hero-cardinal hero-n">N</span><span class="hero-cardinal hero-e">E</span>
+                <span class="hero-cardinal hero-s">S</span><span class="hero-cardinal hero-w">O</span>
+                <span class="hero-intercardinal hero-ne">NE</span><span class="hero-intercardinal hero-se">SE</span>
+                <span class="hero-intercardinal hero-so">SO</span><span class="hero-intercardinal hero-no">NO</span>
+                <i class="hero-compass-needle"></i>
+              </div>
+              <div class="hero-compass-center"><strong id="compassDirection">N</strong><b id="compassDegrees">000°</b><small>CONTROL TOTAL 360°</small></div>
+              <span class="hero-north-pointer">▲</span>
+            </div>
+          </div>
         </section>
 
         <section class="dashboard">
           <div class="section-heading"><h2>MI CENTRO DE CONTROL</h2><span>RUTA 360</span></div>
-          <div class="compass-control-head"><div><strong>CONTROL TOTAL 360°</strong><small>ROSA DE LOS VIENTOS · ORIENTACIÓN EN TIEMPO REAL</small></div><div class="compass-readout"><span id="compassDirection">N</span><b id="compassDegrees">000°</b></div></div>
           <div class="compass-dashboard">
-            <div class="compass-rose" id="compassRose" aria-hidden="true"><span class="rose-north">N</span><span class="rose-east">E</span><span class="rose-south">S</span><span class="rose-west">O</span><i class="rose-needle"></i></div>
             <div class="menu-grid">
             <button class="menu-card" data-section="viajes" type="button"><span class="menu-icon">🧭</span><strong>RUTAS Y VIAJES</strong><small>Planifica tu recorrido</small></button>
             <button class="menu-card" data-section="vehiculo" type="button"><span class="menu-icon">🚗</span><strong>MI VEHÍCULO</strong><small>Mantenimiento y datos</small></button>
@@ -86,7 +96,7 @@
             <button class="menu-card" data-section="reportes" type="button"><span class="menu-icon">⚠️</span><strong>REPORTES</strong><small>Alertas en carretera</small></button>
             </div>
           </div>
-          <div class="compass-calibration"><span id="compassStatus">BRÚJULA · ESPERANDO ORIENTACIÓN DEL DISPOSITIVO</span><button id="compassCalibrate" type="button">CALIBRAR BRÚJULA</button></div>
+          <div class="compass-calibration"><span id="compassStatus">BRÚJULA · ESPERANDO ORIENTACIÓN DEL DISPOSITIVO</span><button id="compassCalibrate" type="button">ACTIVAR BRÚJULA</button></div>
         </section>
 
         <section class="emergency-panel">
