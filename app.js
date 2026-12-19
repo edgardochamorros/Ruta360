@@ -1281,18 +1281,18 @@ document.addEventListener("DOMContentLoaded", () => {
     list.innerHTML='<div class="places-empty">Actualizando alertas...</div>';
     try{
       await getRoadReportUser();
-      const {data,error}=await window.RUTA360.supabase.from("road_reports").select("id,user_id,category,road,area,description,latitude,longitude,created_at").order("created_at",{ascending:false}).limit(250);
+      const {data,error}=await window.RUTA360.supabase.from("road_reports").select("id,user_id,report_type,title,description,latitude,longitude,created_at").order("created_at",{ascending:false}).limit(250);
       if(error)throw error;
       const center=await ensureRoadAlertsRadius();
       const category=$("reportFilter")?.value||"all",hours=$("reportTimeFilter")?.value||"72",cutoff=hours==="all"?0:Date.now()-Number(hours)*3600000;
-      const rows=(data||[]).filter(r=>(category==="all"||r.category===category)&&(!cutoff||new Date(r.created_at).getTime()>=cutoff)&&(r.category!=="police"||Date.now()-new Date(r.created_at).getTime()<=2*60*60*1000)&&roadAlertIsNearby(r.latitude,r.longitude,center));
+      const rows=(data||[]).filter(r=>(category==="all"||r.report_type===category)&&(!cutoff||new Date(r.created_at).getTime()>=cutoff)&&(r.report_type!=="police"||Date.now()-new Date(r.created_at).getTime()<=2*60*60*1000)&&roadAlertIsNearby(r.latitude,r.longitude,center));
       if(!rows.length){list.innerHTML='<div class="places-empty">No hay reportes con ubicación dentro de '+center.radiusKm+' km. Los avisos sin GPS no se pueden ubicar en el radio cercano.</div>';return;}
       const user=await getRoadReportUser();
       list.innerHTML=rows.map(r=>{
-        const meta=REPORT_TYPES[r.category]||REPORT_TYPES.other;
-        const mapUrl=(r.latitude!=null&&r.longitude!=null)?"https://www.google.com/maps?q="+r.latitude+","+r.longitude:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(r.road+" "+r.area);
+        const meta=REPORT_TYPES[r.report_type]||REPORT_TYPES.other;
+        const mapUrl=(r.latitude!=null&&r.longitude!=null)?"https://www.google.com/maps?q="+r.latitude+","+r.longitude:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(r.title||"Chile");
         const own=r.user_id===user.id;
-        return '<article class="road-report-card"><div class="road-report-head"><span class="road-report-icon">'+meta[0]+'</span><div><strong>'+escapeTripText(meta[1])+'</strong><small>'+reportTimeLabel(r.created_at)+'</small></div>'+(own?'<button class="report-delete" type="button" data-delete-report="'+escapeTripText(r.id)+'">ELIMINAR</button>':'')+'</div><p class="road-report-place">'+escapeTripText(r.road)+' · '+escapeTripText(r.area)+'</p><small class="road-report-disclaimer">'+roadAlertDistanceLabel(r.latitude,r.longitude)+'</small><p class="road-report-description">'+escapeTripText(r.description)+'</p><a href="'+mapUrl+'" target="_blank" rel="noopener noreferrer">VER SECTOR EN MAPA ↗</a><small class="road-report-disclaimer">Aviso comunitario no verificado</small></article>';
+        return '<article class="road-report-card"><div class="road-report-head"><span class="road-report-icon">'+meta[0]+'</span><div><strong>'+escapeTripText(meta[1])+'</strong><small>'+reportTimeLabel(r.created_at)+'</small></div>'+(own?'<button class="report-delete" type="button" data-delete-report="'+escapeTripText(r.id)+'">ELIMINAR</button>':'')+'</div><p class="road-report-place">'+escapeTripText(r.title||"Sector no especificado")+'</p><small class="road-report-disclaimer">'+roadAlertDistanceLabel(r.latitude,r.longitude)+'</small><p class="road-report-description">'+escapeTripText(r.description)+'</p><a href="'+mapUrl+'" target="_blank" rel="noopener noreferrer">VER SECTOR EN MAPA ↗</a><small class="road-report-disclaimer">Aviso comunitario no verificado</small></article>';
       }).join("");
     }catch(error){list.innerHTML='<div class="places-empty">No se pudieron cargar los reportes: '+escapeTripText(error.message||"Error de conexión")+'. Verifica que hayas ejecutado supabase/road_reports.sql en Supabase.</div>';}
   }
@@ -1323,8 +1323,8 @@ document.addEventListener("DOMContentLoaded", () => {
             locationStatus.textContent=locationError.code===1?"No autorizaste el GPS. Puedes publicar indicando ruta y sector; el aviso no aparecerá en el filtro por cercanía.":"No se pudo obtener GPS ahora. Puedes publicar indicando ruta y sector; el aviso no aparecerá en el filtro por cercanía.";
           }
         }
-        const payload={user_id:user.id,category:type,road:$("reportRoad").value.trim(),area:$("reportArea").value.trim(),description:$("reportDescription").value.trim(),latitude:type==="official"||!lat.value?null:Number(lat.value),longitude:type==="official"||!lon.value?null:Number(lon.value)};
-        if(!payload.road||!payload.area||!payload.description)throw new Error("Completa ruta, sector y descripción.");
+        const payload={user_id:user.id,report_type:type,title:$("reportRoad").value.trim()+" · "+$("reportArea").value.trim(),description:$("reportDescription").value.trim(),latitude:type==="official"||!lat.value?null:Number(lat.value),longitude:type==="official"||!lon.value?null:Number(lon.value)};
+        if(!$("reportRoad").value.trim()||!$("reportArea").value.trim()||!payload.description)throw new Error("Completa ruta, sector y descripción.");
         const {error}=await window.RUTA360.supabase.from("road_reports").insert(payload);if(error)throw error;
         form.reset();lat.value="";lon.value="";locationStatus.textContent="Ubicación GPS opcional.";feedback.textContent="Alerta publicada. Gracias por ayudar a la comunidad.";await loadRoadReports();
       }catch(error){feedback.textContent="No se pudo publicar: "+(error.message||"Error de conexión")+". Si falta la tabla, ejecuta el SQL indicado abajo.";}finally{button.disabled=false;}
