@@ -306,7 +306,7 @@
         const db=window.RUTA360?.supabase;
         if(db){
           const since=new Date(Date.now()-2*60*60*1000).toISOString();
-          const {data:reports}=await db.from("road_reports").select("id,latitude,longitude,created_at").eq("category","police").gte("created_at",since).not("latitude","is",null).limit(80);
+          const {data:reports}=await db.from("road_reports").select("id,latitude,longitude,created_at").eq("report_type","police").gte("created_at",since).not("latitude","is",null).limit(80);
           (reports||[]).forEach(report=>{
             const p=[Number(report.latitude),Number(report.longitude)];
             if(!Number.isFinite(p[0])||!Number.isFinite(p[1]))return;
