@@ -273,7 +273,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <option value="weather">🌧️ Clima / visibilidad / viento</option>
             <option value="road">🛣️ Daño en calzada / baches</option>
             <option value="services">⛽ Servicios / asistencia</option>
-            <option value="official">🛂 Aviso oficial de fiscalización o control</option>
+            <option value="police">🚓 Control policial / fiscalización reportada</option><option value="official">🛂 Aviso oficial de fiscalización o control</option>
             <option value="other">📢 Otro aviso vial</option>
           </select>
           <label for="reportRoad">Ruta, carretera o camino</label>
@@ -282,7 +282,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <input id="reportArea" maxlength="120" placeholder="Ej. sector Huara, km aproximado..." required>
           <label for="reportDescription">Descripción</label>
           <textarea id="reportDescription" rows="3" maxlength="700" placeholder="Describe qué ocurre y qué deben considerar otros conductores..." required></textarea>
-          <div class="alerts-location-row"><button id="reportUseLocation" class="secondary-button" type="button">📍 AÑADIR UBICACIÓN GPS</button><span id="reportLocationStatus" class="module-note">El GPS se adjuntará automáticamente al publicar si autorizas el permiso. En avisos de fiscalización no se guarda ubicación precisa.</span></div>
+          <div class="alerts-location-row"><button id="reportUseLocation" class="secondary-button" type="button">📍 AÑADIR UBICACIÓN GPS</button><span id="reportLocationStatus" class="module-note">El GPS se adjuntará automáticamente al publicar si autorizas el permiso. Los avisos oficiales no publican GPS; los reportes comunitarios de controles pueden incluir ubicación para alertas de proximidad.</span></div>
           <input id="reportLat" type="hidden"><input id="reportLon" type="hidden">
           <label class="check-row"><input id="reportConfirmAccuracy" type="checkbox" required> Confirmo que el aviso es de buena fe y corresponde a información que observé o a una fuente oficial.</label>
           <button class="primary-button" type="submit">PUBLICAR ALERTA</button>
@@ -291,7 +291,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="alerts-feed">
           <div class="alerts-feed-heading"><div><h3>ALERTAS RECIENTES</h3><p class="module-note">Avisos comunitarios · ordenados por fecha</p></div><button id="refreshRoadReports" class="secondary-button" type="button">↻ ACTUALIZAR</button></div>
           <div class="alerts-filter-row">
-            <select id="reportFilter"><option value="all">Todas las alertas</option><option value="accident">Accidentes</option><option value="hazard">Peligros</option><option value="vehicle">Vehículos detenidos</option><option value="congestion">Congestión</option><option value="closure">Cortes</option><option value="works">Trabajos y desvíos</option><option value="weather">Clima</option><option value="road">Estado de calzada</option><option value="services">Servicios</option><option value="official">Avisos oficiales de fiscalización</option><option value="other">Otros</option></select>
+            <select id="reportFilter"><option value="all">Todas las alertas</option><option value="accident">Accidentes</option><option value="hazard">Peligros</option><option value="vehicle">Vehículos detenidos</option><option value="congestion">Congestión</option><option value="closure">Cortes</option><option value="works">Trabajos y desvíos</option><option value="weather">Clima</option><option value="road">Estado de calzada</option><option value="services">Servicios</option><option value="police">Controles reportados</option><option value="official">Avisos oficiales de fiscalización</option><option value="other">Otros</option></select>
             <select id="reportTimeFilter"><option value="24">Últimas 24 horas</option><option value="72" selected>Últimas 72 horas</option><option value="168">Últimos 7 días</option><option value="all">Todo el historial</option></select>
           </div>
           <div id="roadReportsList" class="alerts-list"><div class="places-empty">Cargando alertas...</div></div>
@@ -306,7 +306,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <a href="https://www.carabineros.cl/" target="_blank" rel="noopener noreferrer">Carabineros de Chile ↗</a>
           <p class="module-note">RUTA 360 no representa a estas instituciones ni confirma automáticamente sus avisos. La información del MOP puede tener actualización diferida.</p>
         </section>
-        <p class="module-note alerts-safety-note">Conduce atento y no manipules el teléfono al volante. No publiques datos personales, patentes de terceros ni ubicaciones exactas en tiempo real de controles policiales. Los avisos de fiscalización se limitan a información general u oficial.</p>
+        <p class="module-note alerts-safety-note">Conduce atento y no manipules el teléfono al volante. Los controles comunitarios son avisos orientativos y no verificados, con vigencia máxima de 2 horas. Respeta siempre las indicaciones de Carabineros y la normativa vigente.</p>
       </section>` }
   };
 
@@ -1272,7 +1272,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ALERTAS EN CARRETERA · reportes comunitarios en Supabase
   const REPORT_TYPES = {
-    accident:["🚑","Accidente / emergencia"],hazard:["⚠️","Peligro en la vía"],vehicle:["🚗","Vehículo detenido"],congestion:["🚦","Congestión"],closure:["⛔","Corte / camino cerrado"],works:["🚧","Trabajos / desvío"],weather:["🌧️","Clima / visibilidad"],road:["🛣️","Daño en calzada"],services:["⛽","Servicios / asistencia"],official:["🛂","Aviso oficial de fiscalización"],other:["📢","Otro aviso vial"]
+    accident:["🚑","Accidente / emergencia"],hazard:["⚠️","Peligro en la vía"],vehicle:["🚗","Vehículo detenido"],congestion:["🚦","Congestión"],closure:["⛔","Corte / camino cerrado"],works:["🚧","Trabajos / desvío"],weather:["🌧️","Clima / visibilidad"],road:["🛣️","Daño en calzada"],services:["⛽","Servicios / asistencia"],police:["🚓","Control policial / fiscalización reportada"],official:["🛂","Aviso oficial de fiscalización"],other:["📢","Otro aviso vial"]
   };
   async function getRoadReportUser(){const {data,error}=await window.RUTA360.supabase.auth.getUser();if(error)throw error;if(!data.user)throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");return data.user;}
   function reportTimeLabel(value){const d=new Date(value);return Number.isNaN(d.getTime())?"Fecha no disponible":d.toLocaleString("es-CL",{dateStyle:"short",timeStyle:"short"});}
@@ -1285,7 +1285,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if(error)throw error;
       const center=await ensureRoadAlertsRadius();
       const category=$("reportFilter")?.value||"all",hours=$("reportTimeFilter")?.value||"72",cutoff=hours==="all"?0:Date.now()-Number(hours)*3600000;
-      const rows=(data||[]).filter(r=>(category==="all"||r.category===category)&&(!cutoff||new Date(r.created_at).getTime()>=cutoff)&&roadAlertIsNearby(r.latitude,r.longitude,center));
+      const rows=(data||[]).filter(r=>(category==="all"||r.category===category)&&(!cutoff||new Date(r.created_at).getTime()>=cutoff)&&(r.category!=="police"||Date.now()-new Date(r.created_at).getTime()<=2*60*60*1000)&&roadAlertIsNearby(r.latitude,r.longitude,center));
       if(!rows.length){list.innerHTML='<div class="places-empty">No hay reportes con ubicación dentro de '+center.radiusKm+' km. Los avisos sin GPS no se pueden ubicar en el radio cercano.</div>';return;}
       const user=await getRoadReportUser();
       list.innerHTML=rows.map(r=>{
