@@ -104,7 +104,7 @@
           map3d.addLayer({id:"ruta360-route",type:"line",source:{type:"geojson",data:{type:"Feature",geometry:{type:"LineString",coordinates:[]}}},layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#17cce4","line-width":6,"line-opacity":.98}},before);
           const building=layers.find(layer=>layer["source-layer"]==="building"&&layer.type==="fill");
           if(building){
-            map3d.addLayer({id:"ruta360-3d-buildings",source:building.source,"source-layer":"building",type:"fill-extrusion",minzoom:14,filter:["!=" ,["get","hide_3d"],true],paint:{"fill-extrusion-color":["coalesce",["get","render_color"],"#7895a8"],"fill-extrusion-height":["interpolate",["linear"],["zoom"],14,0,16,["coalesce",["get","render_height"],8]],"fill-extrusion-base":["coalesce",["get","render_min_height"],0],"fill-extrusion-opacity":.78}},before);
+            map3d.addLayer({id:"ruta360-3d-buildings",source:building.source,"source-layer":"building",type:"fill-extrusion",minzoom:14,filter:["!=" ,["get","hide_3d"],true],paint:{"fill-extrusion-color":["coalesce",["get","render_color"],"#7895a8"],"fill-extrusion-height":["interpolate",["linear"],["zoom"],14,0,16,["coalesce",["get","render_height"],8]],"fill-extrusion-base":["coalesce",["get","render_min_height"],0],"fill-extrusion-opacity":.78}},"ruta360-route-casing");
           }
           draw3DRoute();
         });
