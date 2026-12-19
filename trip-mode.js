@@ -301,6 +301,21 @@
         if (near.distance > 35) return null;
         return { id: String(el.type)+":"+el.id, point: p, routeIndex: near.index, kind };
       }).filter(Boolean);
+      // Controles comunitarios recientes: aviso preventivo, nunca instrucción para evadir fiscalización.
+      try {
+        const db=window.RUTA360?.supabase;
+        if(db){
+          const since=new Date(Date.now()-2*60*60*1000).toISOString();
+          const {data:reports}=await db.from("road_reports").select("id,latitude,longitude,created_at").eq("category","police").gte("created_at",since).not("latitude","is",null).limit(80);
+          (reports||[]).forEach(report=>{
+            const p=[Number(report.latitude),Number(report.longitude)];
+            if(!Number.isFinite(p[0])||!Number.isFinite(p[1]))return;
+            const near=nearestRouteIndex(p);
+            if(near.distance>350)return;
+            roadHazards.push({id:"community-police:"+report.id,point:p,routeIndex:near.index,kind:{key:"police",label:"CONTROL POLICIAL REPORTADO",first:300,second:80,phrase:"Atención: control policial o fiscalización reportada más adelante. Reduce la velocidad, mantén tus documentos al día y sigue las instrucciones de la autoridad."}});
+          });
+        }
+      } catch(reportError) { console.warn("RUTA 360: no se pudieron consultar controles comunitarios.",reportError); }
       evaluateRoadHazards(pos);
     } catch (error) {
       const status = $("trip360Status");
