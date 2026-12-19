@@ -10,6 +10,58 @@ document.addEventListener("DOMContentLoaded", () => {
   const forgotPassword = $("forgotPassword");
   let authMode = "login";
   let busy = false;
+  // Brújula real del dispositivo: solo muestra rumbo cuando el sensor lo entrega.
+  const compassRose = $("compassRose");
+  const compassStatus = $("compassStatus");
+  const compassDegrees = $("compassDegrees");
+  const compassDirection = $("compassDirection");
+  let compassListening = false;
+  function renderCompassHeading(heading) {
+    if (!Number.isFinite(heading)) return;
+    const normalized = ((heading % 360) + 360) % 360;
+    const labels = ["N","NE","E","SE","S","SO","O","NO"];
+    const label = labels[Math.round(normalized / 45) % 8];
+    if (compassRose) compassRose.style.setProperty("--compass-heading", (-normalized) + "deg");
+    if (compassDegrees) compassDegrees.textContent = String(Math.round(normalized)).padStart(3,"0") + "°";
+    if (compassDirection) compassDirection.textContent = label;
+    if (compassStatus) compassStatus.textContent = "BRÚJULA ACTIVA · RUMBO " + label + " · " + Math.round(normalized) + "°";
+  }
+  function handleCompassEvent(event) {
+    let heading = Number.isFinite(event.webkitCompassHeading) ? event.webkitCompassHeading :
+      (event.absolute === true && Number.isFinite(event.alpha) ? 360 - event.alpha : null);
+    if (heading !== null) renderCompassHeading(heading);
+  }
+  function startCompass() {
+    if (compassListening) return;
+    window.addEventListener("deviceorientationabsolute", handleCompassEvent, true);
+    window.addEventListener("deviceorientation", handleCompassEvent, true);
+    compassListening = true;
+    if (compassStatus) compassStatus.textContent = "BRÚJULA · BUSCANDO SENSOR DE ORIENTACIÓN";
+    setTimeout(() => {
+      if (compassStatus && compassStatus.textContent.includes("BUSCANDO")) {
+        compassStatus.textContent = "SENSOR NO DISPONIBLE · REVISA PERMISOS Y CALIBRACIÓN DEL TELÉFONO";
+      }
+    }, 4500);
+  }
+  const compassButton = $("compassCalibrate");
+  if (compassButton) compassButton.addEventListener("click", async () => {
+    try {
+      if (typeof DeviceOrientationEvent !== "undefined" &&
+          typeof DeviceOrientationEvent.requestPermission === "function") {
+        const permission = await DeviceOrientationEvent.requestPermission();
+        if (permission !== "granted") {
+          if (compassStatus) compassStatus.textContent = "PERMISO DE BRÚJULA NO CONCEDIDO";
+          return;
+        }
+      }
+      startCompass();
+      if (compassStatus) compassStatus.textContent = "BRÚJULA ACTIVADA · MUEVE EL TELÉFONO EN FORMA DE OCHO PARA CALIBRAR";
+    } catch (error) {
+      if (compassStatus) compassStatus.textContent = "NO SE PUDO ACTIVAR EL SENSOR DE ORIENTACIÓN";
+    }
+  });
+  startCompass();
+
 
   const modules = {
     viajes: { icon: "🧭", title: "Rutas y viajes", html: `
