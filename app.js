@@ -593,7 +593,7 @@ document.addEventListener("DOMContentLoaded", () => {
               const existing=document.querySelector('script[data-r360-trip-mode-retry]');
               if(!existing){
                 const script=document.createElement("script");
-                script.src="./trip-mode.js?v=20261219b";
+                script.src="./trip-mode.js?v=20261219c";
                 script.dataset.r360TripModeRetry="1";
                 script.onload=()=>{loadingTripMode=false;setTimeout(deliverTrip,0);};
                 script.onerror=()=>{
