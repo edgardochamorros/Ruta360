@@ -40,20 +40,32 @@
   }
   async function loadMapLibre() {
     if (window.maplibregl) return;
-    if (!mapLibreLoading) mapLibreLoading = new Promise((resolve, reject) => {
+    if (!mapLibreLoading) mapLibreLoading = (async () => {
+      const cdns = [
+        "https://unpkg.com/maplibre-gl@6.22.0/dist/maplibre-gl.mjs",
+        "https://cdn.jsdelivr.net/npm/maplibre-gl@6.22.0/dist/maplibre-gl.mjs"
+      ];
       if (!document.querySelector('link[data-r360-maplibre]')) {
         const css = document.createElement("link");
         css.rel = "stylesheet";
         css.href = "https://unpkg.com/maplibre-gl@6.22.0/dist/maplibre-gl.css";
         css.dataset.r360Maplibre = "1";
+        css.onerror = () => { css.href = "https://cdn.jsdelivr.net/npm/maplibre-gl@6.22.0/dist/maplibre-gl.css"; };
         document.head.appendChild(css);
       }
-      const script = document.createElement("script");
-      script.src = "https://unpkg.com/maplibre-gl@6.22.0/dist/maplibre-gl.js";
-      script.onload = resolve;
-      script.onerror = () => reject(new Error("No se pudo cargar el motor 3D del mapa. Revisa tu conexión."));
-      document.head.appendChild(script);
-    });
+      let lastError;
+      for (const url of cdns) {
+        try {
+          const module = await import(url);
+          window.maplibregl = module;
+          return;
+        } catch (error) {
+          lastError = error;
+          console.warn("RUTA 360: no se pudo cargar MapLibre desde", url, error);
+        }
+      }
+      throw new Error("No se pudo cargar el motor 3D del mapa desde los servidores disponibles. Comprueba la conexión e inténtalo otra vez.");
+    })();
     await mapLibreLoading;
   }
 
