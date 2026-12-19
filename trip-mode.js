@@ -294,6 +294,7 @@
       nextStep = 0; roadHazards = []; lastHazardFetch = 0; hazardAlerts.clear();
       if (routeLayer) routeLayer.remove();
       routeLayer = L.polyline(routeCoords, { color: "#21d6df", weight: 6, opacity: .9 }).addTo(map);
+      draw3DRoute();
       if (map) map.fitBounds(routeLayer.getBounds(), { padding: [24,24] });
       $("trip360Distance").textContent = formatDistance(route.distance);
       $("trip360Duration").textContent = Math.round(route.duration / 60) + " min";
@@ -318,6 +319,7 @@
         if(map&&typeof map.setBearing==="function")map.setBearing(-lastHeading,{animate:true,duration:.35});
       }
     }
+    if(map3d)update3DPosition(pos,lastHeading);
     if(map){
       if(!userMarker)userMarker=L.circleMarker(pos,{radius:8,color:"#fff",weight:2,fillColor:"#21d6df",fillOpacity:1}).addTo(map);
       else userMarker.setLatLng(pos);
