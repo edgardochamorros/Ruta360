@@ -177,7 +177,7 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="warning-panel"><strong>Importante para la seguridad</strong><span>Requiere internet, HTTPS y permiso de micrófono. La conexión puede fallar con redes restrictivas porque esta primera versión no incluye un servidor TURN. El código no es una contraseña ni garantiza privacidad: compártelo solo con tu grupo. No la uses como único medio para pedir ayuda ni mientras conduces si distrae tu atención.</span></div>` },
     perfil: { icon: "👤", title: "Mi perfil de conductor", html: `
       <p>Administra tus datos personales y de contacto. Tu información queda privada en tu cuenta.</p>
-      <form id="profileForm" class="data-form"><h3>DATOS DEL CONDUCTOR</h3><label for="profileName">Nombre completo</label><input id="profileName" maxlength="120"><label for="profilePhone">Teléfono</label><input id="profilePhone" type="tel" maxlength="30"><label for="profileCity">Ciudad o región</label><input id="profileCity" maxlength="100"><label for="profileEmergencyName">Contacto de emergencia</label><input id="profileEmergencyName" maxlength="120"><label for="profileEmergencyPhone">Teléfono del contacto</label><input id="profileEmergencyPhone" type="tel" maxlength="30"><button class="primary-button" type="submit">GUARDAR MI PERFIL</button><p id="profileFeedback" class="module-note" role="status"></p></form>` },
+      <form id="profileForm" class="data-form"><h3>DATOS DEL CONDUCTOR</h3><div class="profile-avatar-box"><img id="profileAvatarPreview" alt="Foto de perfil" hidden><div id="profileAvatarFallback" class="profile-avatar-fallback">👤</div><label for="profileAvatarFile">FOTOGRAFÍA DE PERFIL</label><input id="profileAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG o WEBP · máximo 5 MB. La foto se guarda de forma privada en tu cuenta.</small><p id="profileAvatarFeedback" class="module-note" role="status" aria-live="polite"></p></div><label for="profileName">Nombre completo</label><input id="profileName" maxlength="120"><label for="profilePhone">Teléfono</label><input id="profilePhone" type="tel" maxlength="30"><label for="profileCity">Ciudad o región</label><input id="profileCity" maxlength="100"><label for="profileEmergencyName">Contacto de emergencia</label><input id="profileEmergencyName" maxlength="120"><label for="profileEmergencyPhone">Teléfono del contacto</label><input id="profileEmergencyPhone" type="tel" maxlength="30"><button class="primary-button" type="submit">GUARDAR MI PERFIL</button><p id="profileFeedback" class="module-note" role="status"></p></form>` },
     emergencia: { icon: "🩺", title: "Mi perfil SOS y salud", html: `
       <div class="warning-panel"><strong>Ficha médica privada</strong><span>Solo tú puedes consultar y modificar estos datos desde tu cuenta. No se comparten automáticamente con otros conductores.</span></div><p>Registra voluntariamente información que podría ayudar en una emergencia.</p>
       <section class="sos-action-panel">
@@ -659,9 +659,47 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   async function initializeProfile() {
     const form=$('profileForm'); if(!form||form.dataset.ready) return; form.dataset.ready='1';
-    const feedback=$('profileFeedback');
-    try { const d=await readDriverProfile(); $('profileName').value=d.full_name||''; $('profilePhone').value=d.phone||''; $('profileCity').value=d.city||''; $('profileEmergencyName').value=d.emergency_contact_name||''; $('profileEmergencyPhone').value=d.emergency_contact_phone||''; } catch(e) { feedback.textContent='Error al cargar: '+e.message; }
-    form.addEventListener('submit',async ev=>{ev.preventDefault();const b=form.querySelector('button[type=submit]');b.disabled=true;feedback.textContent='Guardando...';try{await writeDriverProfile({full_name:$('profileName').value.trim(),phone:$('profilePhone').value.trim(),city:$('profileCity').value.trim(),emergency_contact_name:$('profileEmergencyName').value.trim(),emergency_contact_phone:$('profileEmergencyPhone').value.trim()});feedback.textContent='Perfil guardado correctamente.';}catch(e){feedback.textContent='No se pudo guardar: '+e.message;}finally{b.disabled=false;}});
+    const feedback=$('profileFeedback'), avatarInput=$('profileAvatarFile'), avatarPreview=$('profileAvatarPreview'), avatarFallback=$('profileAvatarFallback'), avatarFeedback=$('profileAvatarFeedback');
+    let currentAvatarPath='';
+    const showAvatar=async path=>{
+      currentAvatarPath=path||'';
+      if(!path){avatarPreview.hidden=true;avatarPreview.removeAttribute('src');avatarFallback.hidden=false;return;}
+      const {data,error}=await window.RUTA360.supabase.storage.from('profile-avatars').createSignedUrl(path,3600);
+      if(error) throw error;
+      avatarPreview.src=data.signedUrl;avatarPreview.hidden=false;avatarFallback.hidden=true;
+    };
+    try {
+      const d=await readDriverProfile();
+      $('profileName').value=d.full_name||''; $('profilePhone').value=d.phone||''; $('profileCity').value=d.city||'';
+      $('profileEmergencyName').value=d.emergency_contact_name||''; $('profileEmergencyPhone').value=d.emergency_contact_phone||'';
+      await showAvatar(d.avatar_path||'');
+    } catch(e) { feedback.textContent='Error al cargar: '+e.message; }
+    avatarInput?.addEventListener('change',async()=>{
+      const file=avatarInput.files?.[0]; if(!file)return;
+      if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>5*1024*1024){avatarFeedback.textContent='Elige una imagen JPG, PNG o WEBP de hasta 5 MB.';avatarInput.value='';return;}
+      const user=await window.RUTA360.supabase.auth.getUser();
+      if(user.error||!user.data.user){avatarFeedback.textContent='Tu sesión expiró. Inicia sesión nuevamente.';return;}
+      const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+      const path=user.data.user.id+'/avatar-'+Date.now()+'.'+ext;
+      avatarInput.disabled=true;avatarFeedback.textContent='Subiendo fotografía...';
+      try{
+        const {error:uploadError}=await window.RUTA360.supabase.storage.from('profile-avatars').upload(path,file,{contentType:file.type,upsert:true});
+        if(uploadError)throw uploadError;
+        await writeDriverProfile({avatar_path:path});
+        await showAvatar(path);
+        if(currentAvatarPath&&currentAvatarPath!==path){/* la foto anterior se conserva como respaldo privado */}
+        avatarFeedback.textContent='Fotografía de perfil actualizada.';
+      }catch(e){avatarFeedback.textContent='No se pudo guardar la foto: '+e.message;}
+      finally{avatarInput.disabled=false;}
+    });
+    form.addEventListener('submit',async ev=>{
+      ev.preventDefault();const b=form.querySelector('button[type=submit]');b.disabled=true;feedback.textContent='Guardando...';
+      try{
+        await writeDriverProfile({full_name:$('profileName').value.trim(),phone:$('profilePhone').value.trim(),city:$('profileCity').value.trim(),emergency_contact_name:$('profileEmergencyName').value.trim(),emergency_contact_phone:$('profileEmergencyPhone').value.trim()});
+        feedback.textContent='Perfil guardado correctamente.';
+      }catch(e){feedback.textContent='No se pudo guardar: '+e.message;}
+      finally{b.disabled=false;}
+    });
   }
   async function initializeMedical() {
     const form=$('medicalForm'); if(!form||form.dataset.ready) return; form.dataset.ready='1';
