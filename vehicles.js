@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function renderVehicles(vehicles, user, view) {
     content.innerHTML = `
-      <div class="vehicle-submenu vehicle-submenu-inline"><button type="button" class="secondary-button" data-vehicle-view="register">REGISTRAR VEHÍCULO</button><button type="button" class="secondary-button" data-vehicle-view="maintenance">MIS MANTENIMIENTOS</button><button type="button" class="secondary-button" data-vehicle-view="menu">VOLVER AL MENÚ</button></div>
+      <div class="vehicle-submenu vehicle-submenu-inline"><button type="button" class="secondary-button" data-vehicle-view="menu">VOLVER AL MENÚ</button></div>
       <h3>${view === "register" ? "REGISTRAR VEHÍCULO" : "MIS MANTENIMIENTOS"}</h3>
       <p>Registra tus vehículos y lleva el control de sus servicios y próximos mantenimientos.</p>
       <form id="vehicleForm" class="info-tile">
