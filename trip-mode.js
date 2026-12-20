@@ -504,6 +504,37 @@
       map.remove();map=null;glMap=null;routeLayer=null;userMarker=null;originMarker=null;destinationMarker=null;
     }
     if(!form||$("trip360Panel"))return;
+    const savedScreen=$("savedTripsScreen");
+    if(savedScreen && !$("trip360QuickForm")){
+      const quick=document.createElement("section");
+      quick.className="trip360-panel";
+      quick.id="trip360QuickPanel";
+      quick.innerHTML=`
+        <div class="trip360-head"><div><span class="trip360-kicker">INICIO RÁPIDO · GPS AUTOMÁTICO</span><h3>¿A DÓNDE VAS?</h3></div><span class="trip360-pill">SIN GUARDAR VIAJE</span></div>
+        <form id="trip360QuickForm">
+          <label for="trip360QuickDestination">Escribe tu destino</label>
+          <input id="trip360QuickDestination" maxlength="180" required placeholder="Ej. San Pedro de Atacama" autocomplete="street-address">
+          <button class="primary-button" type="submit">INICIAR RECORRIDO</button>
+          <p id="trip360QuickStatus" class="trip360-note" role="status" aria-live="polite">Usaremos tu ubicación GPS actual como punto de partida y abriremos Google Maps.</p>
+        </form>`;
+      const heading=savedScreen.querySelector("h3");
+      savedScreen.insertBefore(quick,heading||savedScreen.firstChild);
+      $("trip360QuickForm").addEventListener("submit",async event=>{
+        event.preventDefault();
+        const destination=$("trip360QuickDestination").value.trim();
+        const status=$("trip360QuickStatus");
+        const button=event.currentTarget.querySelector('button[type="submit"]');
+        if(!destination){status.textContent="Escribe un destino para continuar.";return;}
+        $("tripDestination").value=destination;
+        $("tripName").value="Destino: "+destination;
+        $("tripOrigin").value="Mi ubicación GPS actual";
+        button.disabled=true;
+        status.textContent="Obteniendo tu ubicación GPS y preparando Google Maps...";
+        const ok=await openGoogleMaps(true);
+        status.textContent=ok?"Destino enviado a Google Maps. ¡Buen viaje!":"No se pudo iniciar. Revisa el permiso GPS e inténtalo nuevamente.";
+        button.disabled=false;
+      });
+    }
     const panel=document.createElement("section");panel.id="trip360Panel";panel.className="trip360-panel";
     panel.innerHTML=`
       <div class="trip360-head"><div><span class="trip360-kicker">EN RUTA · NAVEGACIÓN CON GOOGLE MAPS</span><h3>MODO VIAJE</h3></div><span class="trip360-pill">GPS DEL TELÉFONO</span></div>
