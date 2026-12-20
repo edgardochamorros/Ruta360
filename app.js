@@ -657,6 +657,33 @@ document.addEventListener("DOMContentLoaded", () => {
     const result=await window.RUTA360.supabase.from('driver_profiles').upsert({user_id:data.user.id,...values},{onConflict:'user_id'});
     if(result.error) throw result.error;
   }
+  async function updateHeaderDriverAvatar(user) {
+    const avatar = $("headerDriverAvatar");
+    const fallback = $("headerDriverAvatarFallback");
+    if (!avatar || !fallback) return;
+    const showFallback = () => {
+      avatar.hidden = true;
+      avatar.removeAttribute("src");
+      fallback.hidden = false;
+    };
+    if (!user?.id || !window.RUTA360?.supabase) { showFallback(); return; }
+    try {
+      const { data, error } = await window.RUTA360.supabase.from("driver_profiles")
+        .select("avatar_path").eq("user_id", user.id).maybeSingle();
+      if (error) throw error;
+      if (!data?.avatar_path) { showFallback(); return; }
+      const { data: signed, error: signedError } = await window.RUTA360.supabase
+        .storage.from("profile-avatars").createSignedUrl(data.avatar_path, 3600);
+      if (signedError || !signed?.signedUrl) throw signedError || new Error("No se pudo obtener la fotografía.");
+      avatar.onload = () => { avatar.hidden = false; fallback.hidden = true; };
+      avatar.onerror = showFallback;
+      avatar.src = signed.signedUrl;
+    } catch (error) {
+      console.warn("EN RUTA: no se pudo cargar la foto del conductor en la cabecera.", error);
+      showFallback();
+    }
+  }
+
   async function initializeProfile() {
     const form=$('profileForm'); if(!form||form.dataset.ready) return; form.dataset.ready='1';
     const feedback=$('profileFeedback'), avatarInput=$('profileAvatarFile'), avatarPreview=$('profileAvatarPreview'), avatarFallback=$('profileAvatarFallback'), avatarFeedback=$('profileAvatarFeedback');
@@ -687,6 +714,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if(uploadError)throw uploadError;
         await writeDriverProfile({avatar_path:path});
         await showAvatar(path);
+        const currentUser = await window.RUTA360.supabase.auth.getUser();
+        if (currentUser.data?.user) updateHeaderDriverAvatar(currentUser.data.user);
         if(currentAvatarPath&&currentAvatarPath!==path){/* la foto anterior se conserva como respaldo privado */}
         avatarFeedback.textContent='Fotografía de perfil actualizada.';
       }catch(e){avatarFeedback.textContent='No se pudo guardar la foto: '+e.message;}
@@ -1436,6 +1465,7 @@ document.addEventListener("DOMContentLoaded", () => {
     authScreen.hidden = true;
     appScreen.hidden = false;
     $("sessionStatus").textContent = user?.email ? user.email.toUpperCase() : "SESIÓN ACTIVA";
+    updateHeaderDriverAvatar(user);
     updateConnectionIndicator(true);
     showHome();
     // Al tocar la notificación, volver directamente a la ficha SOS después de autenticar.
