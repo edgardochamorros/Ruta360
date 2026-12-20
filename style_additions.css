@@ -472,15 +472,15 @@ button:disabled,.button:disabled{filter:saturate(.45);opacity:.55;box-shadow:non
 /* EN RUTA · indicador real de conexión junto a la cuenta */
 .top-header .status-light{
   width:10px;height:10px;margin-right:8px;border:1px solid #c8ffe2;
-  background:#39ff9b;box-shadow:0 0 5px #39ff9b,0 0 12px #39ff9b,0 0 24px rgba(57,255,155,.95),0 0 38px rgba(57,255,155,.58);
+  background:#39ff9b!important;box-shadow:0 0 5px #39ff9b,0 0 12px #39ff9b,0 0 24px rgba(57,255,155,.95),0 0 38px rgba(57,255,155,.58)!important;
   animation:r360-neon-pulse 1.55s ease-in-out infinite!important;
 }
 .top-header .status-light[data-state="offline"]{
-  background:#ffb347;border-color:#ffe0ad;
+  background:#ffb347!important;border-color:#ffe0ad!important;
   box-shadow:0 0 5px #ffb347,0 0 12px #ffb347,0 0 24px rgba(255,179,71,.8)!important;
 }
 .top-header .status-light[data-state="signed-out"]{
-  background:#8294a5;border-color:#c2ced8;box-shadow:0 0 4px #8294a5!important;animation:none!important;
+  background:#8294a5!important;border-color:#c2ced8!important;box-shadow:0 0 4px #8294a5!important;animation:none!important;
 }
 @keyframes r360-neon-pulse{0%,100%{opacity:1;filter:brightness(1)}50%{opacity:.76;filter:brightness(1.4)}}
 .profile-avatar-box{display:grid;justify-items:center;gap:9px;margin:12px 0 18px;padding:18px;border:1px solid rgba(102,164,190,.24);border-radius:16px;background:linear-gradient(145deg,rgba(17,34,49,.92),rgba(8,18,30,.96));text-align:center}
