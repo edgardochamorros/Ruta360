@@ -654,7 +654,9 @@
       <div class="trip360-actions"><button id="trip360Fullscreen" class="secondary-button" type="button">⛶ PANTALLA COMPLETA</button></div>
       <p id="trip360Status" class="trip360-note" role="status" aria-live="polite">Esperando que calcules una ruta.</p>
       <p class="trip360-note trip360-danger">La navegación y alertas necesitan internet y pueden perder precisión o cobertura. El GPS del navegador puede detenerse si el sistema suspende la app en segundo plano. No es un sistema de seguridad certificado ni detecta automáticamente el estado de neumáticos o combustible.</p>`;
-    setupPlaceAutocomplete($("tripOrigin"));\n    setupPlaceAutocomplete($("tripDestination"));\n    const submit=form.querySelector('button[type="submit"]');(submit?.parentNode||form).insertBefore(panel,submit||null);
+    setupPlaceAutocomplete($("tripOrigin"));
+    setupPlaceAutocomplete($("tripDestination"));
+    const submit=form.querySelector('button[type="submit"]');(submit?.parentNode||form).insertBefore(panel,submit||null);
     $("trip360BackToSaved").addEventListener("click",()=>{
       if(active) stopTrip();
       const form=$("tripForm"),screen=$("savedTripsScreen");
