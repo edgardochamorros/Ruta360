@@ -140,9 +140,22 @@ document.addEventListener("DOMContentLoaded", () => {
           <p id="tripFeedback" class="module-note" role="status" aria-live="polite"></p>
         </form>
         <div class="trips-list" id="savedTripsScreen">
-          <h3>¿QUÉ VIAJE VAS A REALIZAR?</h3>
-          <button class="secondary-button trips-refresh" type="button" data-refresh-trips>ACTUALIZAR VIAJES</button>
-          <div id="tripsList"><p class="module-note">Cargando tus viajes...</p></div>
+          <h3>¿CÓMO DESEAS INICIAR?</h3>
+          <section class="info-tile" style="margin:12px 0">
+            <strong>DESTINO DIRECTO · SIN GUARDAR VIAJE</strong>
+            <p>Escribe solamente el lugar al que quieres llegar. EN RUTA tomará tu ubicación GPS actual como origen y abrirá el trayecto en Google Maps.</p>
+            <form id="directTripForm" class="trip-form" style="display:grid;gap:9px">
+              <label for="directTripDestination">¿A dónde quieres ir?</label>
+              <input id="directTripDestination" maxlength="180" placeholder="Ej. San Pedro de Atacama o una dirección" required>
+              <button id="directTripStart" class="primary-button" type="submit">INICIAR DESDE MI UBICACIÓN GPS</button>
+              <p id="directTripFeedback" class="module-note" role="status" aria-live="polite">Tu ubicación se solicitará al iniciar el trayecto.</p>
+            </form>
+          </section>
+          <div class="trips-list">
+            <h3>O CARGA UNO DE TUS VIAJES GUARDADOS</h3>
+            <button class="secondary-button trips-refresh" type="button" data-refresh-trips>ACTUALIZAR VIAJES</button>
+            <div id="tripsList"><p class="module-note">Cargando tus viajes...</p></div>
+          </div>
         </div>
       </div>` },
     vehiculo: { icon: "🚗", title: "Mi vehículo", html: `
@@ -630,6 +643,35 @@ document.addEventListener("DOMContentLoaded", () => {
         button.disabled = false;
       }
     });
+    const directForm=$("directTripForm");
+    if(directForm && directForm.dataset.ready!=="true"){
+      directForm.dataset.ready="true";
+      directForm.addEventListener("submit",event=>{
+        event.preventDefault();
+        const destination=$("directTripDestination")?.value.trim();
+        const feedback=$("directTripFeedback");
+        const button=$("directTripStart");
+        if(!destination){if(feedback)feedback.textContent="Escribe un destino para continuar.";return;}
+        if(!navigator.geolocation){if(feedback)feedback.textContent="Este dispositivo no ofrece ubicación GPS desde el navegador.";return;}
+        button.disabled=true;
+        if(feedback)feedback.textContent="Solicitando tu ubicación GPS actual...";
+        const mapWindow=window.open("about:blank","_blank");
+        navigator.geolocation.getCurrentPosition(position=>{
+          const origin=position.coords.latitude+","+position.coords.longitude;
+          const params=new URLSearchParams({api:"1",origin,destination,travelmode:"driving",dir_action:"navigate"});
+          const url="https://www.google.com/maps/dir/?"+params.toString();
+          if(feedback)feedback.textContent="Ubicación GPS obtenida. Abriendo Google Maps...";
+          if(mapWindow && !mapWindow.closed){mapWindow.location.href=url;}
+          else{window.location.assign(url);}
+          button.disabled=false;
+        },error=>{
+          if(mapWindow && !mapWindow.closed)mapWindow.close();
+          const messages={1:"Permite el acceso a la ubicación GPS para iniciar desde tu posición actual.",2:"No se pudo obtener tu ubicación. Activa el GPS e inténtalo nuevamente.",3:"El GPS tardó demasiado. Vuelve a intentarlo en un lugar despejado."};
+          if(feedback)feedback.textContent=messages[error.code]||"No se pudo obtener tu ubicación GPS.";
+          button.disabled=false;
+        },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+      });
+    }
     await loadTrips();
   }
 
