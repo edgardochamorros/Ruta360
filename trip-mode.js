@@ -1,5 +1,5 @@
 /* RUTA 360 · MODO VIAJE 360
- * Navegación conectada con OpenStreetMap/Nominatim/OSRM.
+ * Navegación paso a paso delegada a Google Maps mediante Maps URLs.
  * Requiere HTTPS, internet para calcular la ruta y permiso GPS.
  */
 (() => {
@@ -472,7 +472,6 @@
     routeCoords=[];routeSteps=[];routeCumulative=[];roadHazards=[];hazardAlerts.clear();nextStep=0;
     if(routeLayer){clearRoute();routeLayer=null;}
     $("trip360Distance").textContent="—";
-    $("trip360Duration").textContent="—";
     $("trip360Start").disabled=false;
     $("trip360Guidance").textContent="Viaje guardado cargado. Abre Google Maps para revisar el recorrido o inicia la navegación cuando completes la lista de seguridad.";
     setStatus("Viaje seleccionado: "+(trip.route_name||"recorrido guardado")+".");
