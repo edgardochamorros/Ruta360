@@ -236,37 +236,29 @@
   function formatDistance(m) { return m>=1000?(m/1000).toFixed(1)+" km":Math.round(m)+" m"; }
   function setStatus(text) { const el=$("trip360Status"); if(el)el.textContent=text; }
 
-  async function calculateRoute() {
-    const origin=$("tripOrigin")?.value.trim(), destination=$("tripDestination")?.value.trim();
-    if(!origin||!destination){say("Completa el origen y el destino en el formulario del viaje.");return;}
-    const button=$("trip360Calculate");button.disabled=true;setStatus("Buscando origen y destino...");
+  function googleMapsUrl(navigate) {
+    const origin = $("tripOrigin")?.value.trim() || "";
+    const destination = $("tripDestination")?.value.trim() || "";
+    if (!destination) throw new Error("Selecciona un viaje guardado e indica su destino.");
+    const params = new URLSearchParams({ api: "1", destination, travelmode: "driving" });
+    if (!navigate && origin) params.set("origin", origin);
+    if (navigate) params.set("dir_action", "navigate");
+    return "https://www.google.com/maps/dir/?" + params.toString();
+  }
+  function openGoogleMaps(navigate) {
     try {
-      const [a,b]=await Promise.all([geocode(origin),geocode(destination)]);
-      setStatus("Calculando recorrido...");
-      const coordinates = a[1]+","+a[0]+";"+b[1]+","+b[0];
-      const routeQuery = "?overview=full&geometries=geojson&steps=true&alternatives=true";
-      const data = await fetchJsonWithFallback([
-        "https://router.project-osrm.org/route/v1/driving/" + coordinates + routeQuery,
-        "https://routing.openstreetmap.de/routed-car/route/v1/driving/" + coordinates + routeQuery
-      ], {}, 22000);
-      if(data.code!=="Ok"||!data.routes?.length)throw new Error("No hay una ruta disponible entre esos puntos.");
-      const route=data.routes[0];routeDestination=b;routeCoords=route.geometry.coordinates.map(c=>[c[1],c[0]]);buildRouteCumulative();
-      roadHazards=[];lastHazardFetch=0;hazardAlerts.clear();
-      routeSteps=route.legs.flatMap(leg=>leg.steps||[]).filter(s=>s.maneuver);
-      nextStep=0;
-      await ensureMap(a);
-      await drawRoute(routeCoords, a, b);
-      if (!routeLayer || typeof routeLayer.getBounds !== 'function') throw new Error('La ruta se calculó, pero no se pudo dibujar sobre el mapa.');
-      const bounds = routeLayer.getBounds();
-      if (map) map.fitBounds(bounds, {padding:[36,36]});
-      else glMap.fitBounds(bounds, {padding:[36,36], duration:650});
-      setTimeout(()=>map.invalidateSize(),180);setTimeout(()=>map.invalidateSize(),650);
-      $("trip360Distance").textContent=formatDistance(route.distance);
-      $("trip360Duration").textContent=Math.round(route.duration/60)+" min";
-      $("trip360Guidance").textContent="Ruta calculada. Revisa el trazado y completa la lista de seguridad antes de iniciar.";
-      const allChecks=[...document.querySelectorAll("[data-trip-check]")];$("trip360Start").disabled=!allChecks.length||!allChecks.every(x=>x.checked);setStatus("Ruta lista · datos de OpenStreetMap/OSRM · requiere internet.");
-    } catch(error){setStatus(error.message||"Error al calcular la ruta.");}
-    finally{button.disabled=false;}
+      const url = googleMapsUrl(navigate);
+      setStatus(navigate ? "Abriendo Google Maps para iniciar la navegación desde tu ubicación GPS." : "Abriendo Google Maps para revisar el recorrido.");
+      const guidance = $("trip360Guidance");
+      if (guidance) guidance.textContent = navigate ? "Google Maps usará el GPS del teléfono para ofrecer navegación paso a paso y voz cuando estén disponibles." : "Revisa el recorrido en Google Maps. Cuando estés listo, vuelve aquí y completa la lista de seguridad para iniciar.";
+      const opened = window.open(url, "_blank");
+      if (!opened) window.location.href = url;
+      return true;
+    } catch (error) { setStatus(error.message || "No se pudo abrir Google Maps."); say(error.message || "No se pudo abrir Google Maps."); return false; }
+  }
+  function calculateRoute() {
+    if (!$("tripDestination")?.value.trim()) { say("Selecciona un viaje guardado e indica su destino."); return; }
+    openGoogleMaps(false);
   }
   function nearestRouteDistance(pos) {
     if(!routeCoords.length)return Infinity;
@@ -461,43 +453,12 @@
     const elapsed=Date.now()-tripStartedAt;
     if(elapsed>2*60*60*1000&&Date.now()-lastRestReminder>2*60*60*1000){lastRestReminder=Date.now();say("Llevas cerca de dos horas de viaje. Cuando sea seguro, considera hacer una pausa y descansar.");}
   }
-  async function startTrip() {
-    const button=$("trip360Start"),stop=$("trip360Stop");
-    const checks=[...document.querySelectorAll("[data-trip-check]")];
-    const done=checks.length&&checks.every(c=>c.checked);
-    if(!done){say("Antes de iniciar, completa la revisión de seguridad. Marca cada punto solo después de comprobarlo.");return;}
-    if(!routeCoords.length){say("Primero calcula la ruta entre origen y destino.");return;}
-    if(!navigator.geolocation){setStatus("Este dispositivo no ofrece GPS en el navegador.");return;}
-    if(!window.isSecureContext){setStatus("El GPS requiere una conexión segura HTTPS.");return;}
-    if(active)return;
-    button.disabled=true;setStatus("Comprobando permiso y señal GPS...");
-    try {
-      const initial=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,maximumAge:5000,timeout:18000}));
-      active=true;tripStartedAt=Date.now();lastRestReminder=tripStartedAt;lastFollowAt=0;lastPosition=null;
-      updatePosition(initial);
-      watchId=navigator.geolocation.watchPosition(updatePosition,error=>{
-        const messages={1:"Permiso GPS denegado. Autoriza la ubicación en el navegador.",2:"Se perdió la señal GPS. Busca un lugar despejado y vuelve a intentar.",3:"El GPS está tardando demasiado. Comprueba la señal."};
-        setStatus(messages[error.code]||"Se interrumpió el GPS: "+(error.message||"error desconocido"));
-        if(error.code===1)stopTrip();
-      },{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
-      stop.disabled=false;button.disabled=true;
-      setStatus("VIAJE ACTIVO · GPS CONFIRMADO · MAPA SIGUIENDO TU RUMBO");
-      say("Modo Viaje 360 activado. GPS conectado. Sigue la ruta y respeta la señalización vial.");
-      if(map)setTimeout(()=>{map.invalidateSize();if(lastPosition)map.setView(lastPosition,16);},250);
-    } catch(error) {
-      active=false;watchId=null;button.disabled=false;stop.disabled=true;
-      const messages={1:"Permiso GPS denegado. Autoriza la ubicación para iniciar el viaje.",2:"No se pudo obtener señal GPS. Prueba en un lugar despejado.",3:"El GPS agotó el tiempo de espera. Vuelve a intentarlo."};
-      setStatus(messages[error.code]||"No se pudo iniciar la navegación: "+(error.message||"error desconocido"));
-      const guidance=$("trip360Guidance");if(guidance)guidance.textContent="La ruta sigue preparada. Revisa el permiso de ubicación y vuelve a iniciar.";
-    }
+  function startTrip() {
+    const checks = [...document.querySelectorAll("[data-trip-check]")];
+    if (!checks.length || !checks.every(c => c.checked)) { say("Antes de iniciar, completa la revisión de seguridad. Marca cada punto solo después de comprobarlo."); return; }
+    openGoogleMaps(true);
   }
-  function stopTrip() {
-    if(watchId!==null)navigator.geolocation.clearWatch(watchId);
-    watchId=null;active=false;lastHeading=null;
-    $("trip360Start").disabled=false;$("trip360Stop").disabled=true;
-    if("speechSynthesis"in window)window.speechSynthesis.cancel();
-    setStatus("Viaje detenido. El seguimiento GPS está apagado.");
-  }
+  function stopTrip() { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); setStatus("La navegación se controla directamente desde Google Maps."); }
   let pendingSavedTrip = null;
   async function loadSavedTrip(trip) {
     if (!trip) return;
@@ -512,13 +473,13 @@
     if(routeLayer){clearRoute();routeLayer=null;}
     $("trip360Distance").textContent="—";
     $("trip360Duration").textContent="—";
-    $("trip360Start").disabled=true;
-    $("trip360Guidance").textContent="Viaje guardado cargado. Calcula la ruta y revisa la lista de seguridad antes de iniciar.";
-    setStatus("Viaje seleccionado: "+(trip.route_name||"recorrido guardado")+". Calcula la ruta para preparar la navegación.");
+    $("trip360Start").disabled=false;
+    $("trip360Guidance").textContent="Viaje guardado cargado. Abre Google Maps para revisar el recorrido o inicia la navegación cuando completes la lista de seguridad.";
+    setStatus("Viaje seleccionado: "+(trip.route_name||"recorrido guardado")+".");
     form.scrollIntoView({behavior:"smooth",block:"start"});
     const panel=$("trip360Panel");
     panel.scrollIntoView({behavior:"smooth",block:"center"});
-    await calculateRoute();
+    $("trip360Distance").textContent=trip.destination||"Destino guardado";
   }
   window.RUTA360TripMode = { loadSavedTrip };
 
@@ -530,17 +491,14 @@
     if(!form||$("trip360Panel"))return;
     const panel=document.createElement("section");panel.id="trip360Panel";panel.className="trip360-panel";
     panel.innerHTML=`
-      <div class="trip360-head"><div><span class="trip360-kicker">RUTA 360 · NAVEGACIÓN ASISTIDA</span><h3>MODO VIAJE 360</h3></div><span class="trip360-pill">GPS EN VIVO</span></div>
-      <p class="trip360-note">Calcula una ruta conectada, revisa el mapa y activa el GPS. Las indicaciones por voz son asistenciales; no sustituyen la señalización ni la navegación certificada. Mantén el teléfono montado y no lo manipules mientras conduces.</p>
-      <div class="trip360-actions"><button id="trip360BackToSaved" class="secondary-button" type="button">← MIS VIAJES GUARDADOS</button><button id="trip360Calculate" class="secondary-button" type="button">CALCULAR RUTA</button></div><div class="trip360-actions"><button id="trip360Start" class="primary-button" type="button" disabled>INICIAR VIAJE</button></div>
-      <div class="trip360-grid"><div class="trip360-stat"><small>DISTANCIA DE RUTA</small><strong id="trip360Distance">—</strong></div><div class="trip360-stat"><small>TIEMPO ESTIMADO</small><strong id="trip360Duration">—</strong></div><div class="trip360-stat"><small>VELOCIDAD GPS</small><strong id="trip360Speed">—</strong></div><div class="trip360-stat"><small>ESTADO</small><strong id="trip360State">LISTO</strong></div></div>
-      <div class="trip360-map-wrap"><div id="trip360Map" class="trip360-map" role="region" aria-label="Mapa 3D de navegación del viaje"></div><div class="trip360-map-tools"><button id="trip360ViewToggle" type="button">VISTA 2D</button><button id="trip360FollowToggle" type="button">SEGUIR VEHÍCULO</button></div></div>
-      <div id="trip360Guidance" class="trip360-guidance" aria-live="polite">Completa origen y destino y calcula tu recorrido.</div>
-      <div class="trip360-guidance" style="border-left-color:#eab308" aria-live="polite"><strong>ALERTA VIAL PRÓXIMA</strong><div id="trip360Alert">Las señales y reductores aparecerán cuando haya datos cartográficos disponibles.</div></div>
-      <div class="trip360-actions"><button id="trip360Stop" class="sos-button" type="button" disabled>DETENER VIAJE</button><button id="trip360Recenter" class="secondary-button" type="button">CENTRAR GPS</button></div>
-      <div class="trip360-actions"><button id="trip360Fullscreen" class="secondary-button" type="button">⛶ PANTALLA COMPLETA</button></div>
-      <p id="trip360Status" class="trip360-note" role="status" aria-live="polite">Esperando que calcules una ruta.</p>
-      <p class="trip360-note trip360-danger">La navegación y alertas necesitan internet y pueden perder precisión o cobertura. El GPS del navegador puede detenerse si el sistema suspende la app en segundo plano. No es un sistema de seguridad certificado ni detecta automáticamente el estado de neumáticos o combustible.</p>`;
+      <div class="trip360-head"><div><span class="trip360-kicker">EN RUTA · NAVEGACIÓN CON GOOGLE MAPS</span><h3>MODO VIAJE</h3></div><span class="trip360-pill">GPS DEL TELÉFONO</span></div>
+      <p class="trip360-note">El mapa, el cálculo de ruta, el tráfico y las indicaciones paso a paso se abrirán en Google Maps. Permite el acceso a la ubicación para iniciar desde tu posición actual.</p>
+      <div class="trip360-actions"><button id="trip360BackToSaved" class="secondary-button" type="button">← MIS VIAJES GUARDADOS</button><button id="trip360Calculate" class="primary-button" type="button">ABRIR RECORRIDO EN GOOGLE MAPS</button></div>
+      <div class="trip360-grid"><div class="trip360-stat"><small>DESTINO</small><strong id="trip360Distance" style="font-size:13px">Pendiente</strong></div><div class="trip360-stat"><small>NAVEGACIÓN</small><strong style="font-size:13px">Google Maps</strong></div><div class="trip360-stat"><small>ESTADO</small><strong id="trip360State">LISTO</strong></div><div class="trip360-stat"><small>UBICACIÓN</small><strong style="font-size:13px">GPS del teléfono</strong></div></div>
+      <div id="trip360Guidance" class="trip360-guidance" aria-live="polite">Selecciona un viaje guardado. Google Maps calculará el recorrido y entregará las indicaciones.</div>
+      <div class="trip360-actions"><button id="trip360Start" class="primary-button" type="button">INICIAR NAVEGACIÓN EN GOOGLE MAPS</button></div>
+      <p id="trip360Status" class="trip360-note" role="status" aria-live="polite">Esperando que selecciones un viaje.</p>
+      <p class="trip360-note trip360-danger">Google Maps requiere internet y permiso de ubicación para la navegación en vivo. La opción para motocicletas depende de la cobertura disponible en cada país. EN RUTA no sustituye las señales de tránsito ni es un sistema de seguridad certificado.</p>`;
     const submit=form.querySelector('button[type="submit"]');(submit?.parentNode||form).insertBefore(panel,submit||null);
     $("trip360BackToSaved").addEventListener("click",()=>{
       if(active) stopTrip();
@@ -553,22 +511,12 @@
     $("trip360ViewToggle").addEventListener("click",()=>setMapMode(mapMode==="3d"?"2d":"3d"));
     $("trip360FollowToggle").addEventListener("click",()=>{followVehicle=!followVehicle;$("trip360FollowToggle").textContent=followVehicle?"SEGUIR VEHÍCULO":"SEGUIMIENTO PAUSADO";if(followVehicle&&lastPosition&&map)map.setView(lastPosition,16);});
     $("trip360Start").addEventListener("click",startTrip);
-    $("trip360Stop").addEventListener("click",stopTrip);
+
     $("trip360Recenter").addEventListener("click",()=>{if(map&&lastPosition){map.setView(lastPosition,16);map.invalidateSize();if(lastHeading!==null&&glMap)glMap.easeTo({bearing:lastHeading,pitch:mapMode==="3d"?64:0,duration:350});}else say("Todavía no hay una posición GPS.");});
-    $("trip360Fullscreen").addEventListener("click",async()=>{
-      const mapElement=$("trip360Map");
-      try{
-        if(document.fullscreenElement===mapElement){await document.exitFullscreen();}
-        else if(mapElement.requestFullscreen){await mapElement.requestFullscreen();}
-        else if(mapElement.webkitRequestFullscreen){mapElement.webkitRequestFullscreen();}
-        else{say("La pantalla completa no está disponible en este navegador.");return;}
-        setTimeout(()=>{if(map)map.invalidateSize();},250);
-      }catch(error){say("No se pudo ampliar el mapa. Prueba girar el teléfono o usar el navegador en pantalla completa.");}
-    });
-    document.addEventListener("fullscreenchange",()=>setTimeout(()=>{if(map)map.invalidateSize();},250));
-    window.addEventListener("resize",()=>{if(map)setTimeout(()=>map.invalidateSize(true),200);});
+
+
     window.addEventListener("pagehide",stopTrip);
-    document.querySelectorAll("[data-trip-check]").forEach(c=>c.addEventListener("change",()=>{const all=[...document.querySelectorAll("[data-trip-check]")];$("trip360Start").disabled=!all.length||!all.every(x=>x.checked)||!routeCoords.length;}));
+    document.querySelectorAll("[data-trip-check]").forEach(c=>c.addEventListener("change",()=>{const all=[...document.querySelectorAll("[data-trip-check]")];$("trip360Start").disabled=!all.length||!all.every(x=>x.checked);}));
     if(pendingSavedTrip){const saved=pendingSavedTrip;pendingSavedTrip=null;loadSavedTrip(saved);}
   }
   const observer=new MutationObserver(mount);
