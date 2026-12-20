@@ -195,13 +195,43 @@
     const button = $("trip360ViewToggle");
     if (button) button.textContent = mode === "3d" ? "VISTA 2D" : "VISTA 3D";
   }
-    async function geocode(query) {
-    const url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=cl&q="+encodeURIComponent(query+", Chile");
-    const response=await fetch(url,{headers:{"Accept":"application/json"}});
-    if(!response.ok) throw new Error("No se pudo buscar "+query+".");
-    const rows=await response.json();
-    if(!rows.length) throw new Error("No encontramos: "+query+". Prueba con ciudad o dirección más precisa.");
-    return [Number(rows[0].lat),Number(rows[0].lon)];
+  async function fetchJsonWithFallback(urls, options = {}, timeoutMs = 16000) {
+    let lastError = null;
+    for (const url of urls) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(url, { ...options, signal: controller.signal, cache: "no-store" });
+        if (!response.ok) throw new Error("Servidor respondió HTTP " + response.status);
+        return await response.json();
+      } catch (error) {
+        lastError = error;
+        console.warn("RUTA 360: fuente no disponible:", url, error);
+      } finally { clearTimeout(timer); }
+    }
+    if (lastError?.name === "AbortError") throw new Error("El servicio de mapas agotó el tiempo de espera. Comprueba internet e inténtalo nuevamente.");
+    if (lastError instanceof TypeError) throw new Error("No se pudo conectar con los servidores de mapas (Failed to fetch). Revisa internet o vuelve a intentarlo.");
+    throw new Error(lastError?.message || "Los servidores de mapas no respondieron.");
+  }
+
+  async function geocode(query) {
+    const search = query + ", Chile";
+    try {
+      const rows = await fetchJsonWithFallback([
+        "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=cl&q=" + encodeURIComponent(search)
+      ], { headers: { "Accept": "application/json" } }, 12000);
+      if (rows?.length) return [Number(rows[0].lat), Number(rows[0].lon)];
+    } catch (error) { console.warn("RUTA 360: Nominatim no respondió; se probará Photon.", error); }
+
+    const photon = await fetchJsonWithFallback([
+      "https://photon.komoot.io/api/?q=" + encodeURIComponent(search) + "&limit=8&lang=es&lat=-33.45&lon=-70.66"
+    ], { headers: { "Accept": "application/geo+json, application/json" } }, 14000);
+    const features = photon?.features || [];
+    const match = features.find(item => /chile/i.test(item.properties?.country || ""));
+    if (match?.geometry?.coordinates?.length === 2) {
+      return [Number(match.geometry.coordinates[1]), Number(match.geometry.coordinates[0])];
+    }
+    throw new Error("No encontramos " + query + " en Chile. Prueba con ciudad, comuna o dirección más precisa.");
   }
   function formatDistance(m) { return m>=1000?(m/1000).toFixed(1)+" km":Math.round(m)+" m"; }
   function setStatus(text) { const el=$("trip360Status"); if(el)el.textContent=text; }
@@ -213,9 +243,13 @@
     try {
       const [a,b]=await Promise.all([geocode(origin),geocode(destination)]);
       setStatus("Calculando recorrido...");
-      const url="https://router.project-osrm.org/route/v1/driving/"+a[1]+","+a[0]+";"+b[1]+","+b[0]+"?overview=full&geometries=geojson&steps=true&alternatives=true";
-      const response=await fetch(url);if(!response.ok)throw new Error("No se pudo calcular la ruta.");
-      const data=await response.json();if(data.code!=="Ok"||!data.routes?.length)throw new Error("No hay una ruta disponible entre esos puntos.");
+      const coordinates = a[1]+","+a[0]+";"+b[1]+","+b[0];
+      const routeQuery = "?overview=full&geometries=geojson&steps=true&alternatives=true";
+      const data = await fetchJsonWithFallback([
+        "https://router.project-osrm.org/route/v1/driving/" + coordinates + routeQuery,
+        "https://routing.openstreetmap.de/routed-car/route/v1/driving/" + coordinates + routeQuery
+      ], {}, 22000);
+      if(data.code!=="Ok"||!data.routes?.length)throw new Error("No hay una ruta disponible entre esos puntos.");
       const route=data.routes[0];routeDestination=b;routeCoords=route.geometry.coordinates.map(c=>[c[1],c[0]]);buildRouteCumulative();
       roadHazards=[];lastHazardFetch=0;hazardAlerts.clear();
       routeSteps=route.legs.flatMap(leg=>leg.steps||[]).filter(s=>s.maneuver);
@@ -287,12 +321,16 @@
       'node(around:1400,'+lat+','+lon+')["traffic_calming"~"hump|bump|table|yes"];way(around:1400,'+lat+','+lon+')["traffic_calming"~"hump|bump|table|yes"];' +
       ');out center tags;';
     try {
-      const response = await fetch("https://overpass-api.de/api/interpreter", {
-        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-        body: "data=" + encodeURIComponent(query)
-      });
-      if (!response.ok) throw new Error("Fuente cartográfica no disponible");
-      const data = await response.json();
+      const body = "data=" + encodeURIComponent(query);
+      const data = await fetchJsonWithFallback([
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass.nchc.org.tw/api/interpreter"
+      ], {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "Accept": "application/json" },
+        body
+      }, 20000);
       roadHazards = (data.elements || []).map(el => {
         const tags = el.tags || {}, kind = hazardKind(tags);
         const p = el.type === "node" ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : null;
@@ -354,10 +392,12 @@
     setStatus("Te has desviado de la ruta. Recalculando desde tu ubicación...");
     say("Te has desviado de la ruta. Recalculando recorrido.");
     try {
-      const url = "https://router.project-osrm.org/route/v1/driving/" + pos[1] + "," + pos[0] + ";" + routeDestination[1] + "," + routeDestination[0] + "?overview=full&geometries=geojson&steps=true";
-      const response = await fetch(url);
-      if (!response.ok) throw new Error("No se pudo recalcular la ruta.");
-      const data = await response.json();
+      const coordinates = pos[1] + "," + pos[0] + ";" + routeDestination[1] + "," + routeDestination[0];
+      const query = "?overview=full&geometries=geojson&steps=true";
+      const data = await fetchJsonWithFallback([
+        "https://router.project-osrm.org/route/v1/driving/" + coordinates + query,
+        "https://routing.openstreetmap.de/routed-car/route/v1/driving/" + coordinates + query
+      ], {}, 22000);
       if (data.code !== "Ok" || !data.routes?.length) throw new Error("No hay una alternativa disponible desde esta ubicación.");
       const route = data.routes[0];
       routeCoords = route.geometry.coordinates.map(c => [c[1], c[0]]);
