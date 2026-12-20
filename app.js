@@ -1420,10 +1420,23 @@ document.addEventListener("DOMContentLoaded", () => {
     showMessage("");
   }
 
+  function updateConnectionIndicator(authenticated) {
+    const light = document.querySelector(".top-header .status-light");
+    if (!light) return;
+    const connected = Boolean(authenticated && navigator.onLine);
+    light.dataset.state = connected ? "online" : (authenticated ? "offline" : "signed-out");
+    light.title = connected ? "Cuenta conectada · Internet disponible" :
+      (authenticated ? "Sesión activa · Sin conexión a internet" : "Sesión no conectada");
+    light.setAttribute("aria-label", light.title);
+  }
+  window.addEventListener("online", () => updateConnectionIndicator(!appScreen.hidden));
+  window.addEventListener("offline", () => updateConnectionIndicator(!appScreen.hidden));
+
   function showApp(user) {
     authScreen.hidden = true;
     appScreen.hidden = false;
     $("sessionStatus").textContent = user?.email ? user.email.toUpperCase() : "SESIÓN ACTIVA";
+    updateConnectionIndicator(true);
     showHome();
     // Al tocar la notificación, volver directamente a la ficha SOS después de autenticar.
     if(new URLSearchParams(window.location.search).get("sosFicha")==="1"){
@@ -1435,6 +1448,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function showAuth() {
     appScreen.hidden = true;
     authScreen.hidden = false;
+    updateConnectionIndicator(false);
     setAuthMode("login");
   }
 
