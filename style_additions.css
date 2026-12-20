@@ -490,3 +490,8 @@ button:disabled,.button:disabled{filter:saturate(.45);opacity:.55;box-shadow:non
 .profile-avatar-box input{max-width:100%;font-size:12px}
 .profile-avatar-box small{color:#91a8b8;line-height:1.5}
 .profile-avatar-box p{margin:0}
+
+/* EN RUTA · fotografía del conductor en la cabecera */
+.top-header .header-driver-avatar,.top-header .header-driver-avatar-fallback{width:48px;height:48px;min-width:48px;box-sizing:border-box;border:1px solid rgba(57,229,237,.72);border-radius:14px;object-fit:cover;box-shadow:0 0 8px rgba(57,229,237,.32)}
+.top-header .header-driver-avatar-fallback{display:grid;place-items:center;color:#b9d4e2;background:linear-gradient(145deg,#172c40,#0b1726);font-size:23px}
+.top-header .header-driver-avatar[hidden],.top-header .header-driver-avatar-fallback[hidden]{display:none!important}
