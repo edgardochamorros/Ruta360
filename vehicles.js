@@ -111,8 +111,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }));
     list.querySelectorAll("[data-maintenance-form]").forEach(form =>
       form.addEventListener("submit", saveMaintenance));
-    list.querySelectorAll("[data-free-maintenance-form]").forEach(form =>
-      form.addEventListener("submit", saveFreeMaintenance));
     list.querySelectorAll("[data-delete-service]").forEach(button =>
       button.addEventListener("click", deleteMaintenance));
   }
@@ -172,28 +170,6 @@ document.addEventListener("DOMContentLoaded", () => {
             <button class="primary-button" type="submit">GUARDAR MANTENIMIENTO</button>
             <p class="module-note" data-maintenance-feedback role="status"></p>
           </form>
-          <section class="free-maintenance-panel">
-            <div class="free-maintenance-heading">
-              <span class="free-maintenance-icon">🔧</span>
-              <div><h3>MANTENIMIENTO LIBRE</h3><p>Registra cualquier trabajo o repuesto realizado, sin programar un próximo intervalo.</p></div>
-            </div>
-            <form class="data-form free-maintenance-form" data-free-maintenance-form data-vehicle-id="${esc(v.id)}">
-              <label>Trabajo realizado</label>
-              <select name="service_type" required>
-                <option value="">Selecciona un trabajo</option>
-                ${serviceTypes.map(t=>'<option>'+esc(t)+'</option>').join("")}
-                <option>Reparación mecánica</option><option>Reparación eléctrica</option>
-                <option>Accesorios / instalación</option><option>Lavado / detailing</option>
-              </select>
-              <label>O describe el trabajo</label><input name="custom_service" maxlength="100" placeholder="Ej: Cambio de rodamiento">
-              <label>Fecha</label><input name="service_date" type="date" value="${new Date().toISOString().slice(0,10)}" required>
-              <label>Kilometraje actual</label><input name="mileage" type="number" min="0" value="${mileage}" required>
-              <label>Costo (CLP, opcional)</label><input name="cost" type="number" min="0" step="1" placeholder="Ej: 45000">
-              <label>Observaciones / repuestos</label><textarea name="notes" maxlength="1500" placeholder="Marca, medidas, detalles del trabajo..."></textarea>
-              <button class="primary-button" type="submit">GUARDAR TRABAJO REALIZADO</button>
-              <p class="module-note" data-free-maintenance-feedback role="status"></p>
-            </form>
-          </section>
           <h3>HISTORIAL DE SERVICIOS (${records.length})</h3>
           ${records.length ? records.map(r => {
             const due=r.next_due_mileage==null ? "No definido" : fmt(r.next_due_mileage)+" km";
@@ -262,36 +238,6 @@ document.addEventListener("DOMContentLoaded", () => {
         next_due_mileage:interval===null?null:serviceMileage+interval,
         next_due_date:nextDueDate,
         cost:values.cost===""?null:Number(values.cost),notes:values.notes.trim()
-      });
-      if(error) throw error;
-      await loadVehicles();
-    } catch(error) { feedback.textContent="No se pudo guardar: "+error.message; }
-  }
-
-  async function saveFreeMaintenance(event) {
-    event.preventDefault();
-    const form=event.currentTarget, feedback=form.querySelector("[data-free-maintenance-feedback]");
-    const values=Object.fromEntries(new FormData(form).entries());
-    try {
-      feedback.textContent="Guardando trabajo realizado...";
-      const user=await getUser();
-      const serviceMileage=Number(values.mileage);
-      const serviceType=(values.custom_service||"").trim() || values.service_type;
-      if(!serviceType) throw new Error("Selecciona o escribe el trabajo realizado.");
-      if(!Number.isFinite(serviceMileage)||serviceMileage<0) throw new Error("Kilometraje inválido.");
-      const {data:vehicle,error:vehicleError}=await db.from("vehicles").select("mileage")
-        .eq("id",form.dataset.vehicleId).eq("user_id",user.id).single();
-      if(vehicleError) throw vehicleError;
-      if(serviceMileage>Number(vehicle.mileage||0)) {
-        const {error:updateError}=await db.from("vehicles").update({mileage:serviceMileage,updated_at:new Date().toISOString()})
-          .eq("id",form.dataset.vehicleId).eq("user_id",user.id);
-        if(updateError) throw updateError;
-      }
-      const {error}=await db.from("maintenance_records").insert({
-        user_id:user.id,vehicle_id:form.dataset.vehicleId,service_type:serviceType,
-        service_date:values.service_date,mileage:serviceMileage,interval_km:null,
-        next_due_mileage:null,cost:values.cost===""?null:Number(values.cost),
-        notes:values.notes.trim()
       });
       if(error) throw error;
       await loadVehicles();
