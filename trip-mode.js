@@ -19,7 +19,7 @@
     .trip360-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.trip360-kicker{display:block;color:#8eafb9;font-size:9px;font-weight:800;letter-spacing:1.5px}.trip360-head h3{margin:5px 0;color:#e2ebef;font-size:17px}.trip360-pill{padding:7px 10px;border:1px solid rgba(91,145,166,.28);border-radius:30px;color:#a9c5cb;font-size:9px;font-weight:800}
     .trip360-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}.trip360-stat{padding:12px;border:1px solid rgba(91,145,166,.16);border-radius:11px;background:#101f2c}.trip360-stat small{display:block;color:#8eabba;font-size:9px}.trip360-stat strong{display:block;margin-top:4px;color:#e5edf0;font-size:17px}
     .trip360-map-wrap{position:relative}.trip360-map{height:430px;min-height:320px;border:1px solid rgba(91,145,166,.24);border-radius:14px;overflow:hidden;background:#091827}.trip360-map-tools{position:absolute;z-index:5;right:12px;bottom:12px;display:flex;gap:7px}.trip360-map-tools button{border:1px solid rgba(113,158,174,.38);border-radius:9px;padding:10px 12px;background:rgba(12,27,40,.94);color:#dce7eb;font-size:10px;font-weight:800;backdrop-filter:blur(8px)}.trip360-map:fullscreen{width:100vw;height:100dvh;min-height:100dvh;border:0;border-radius:0;background:#061321}.trip360-map:-webkit-full-screen{width:100vw;height:100vh;min-height:100vh;border:0;border-radius:0;background:#061321}.trip360-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.trip360-actions button{margin:0;min-height:46px}.trip360-guidance{margin:12px 0;padding:14px;border-left:3px solid #6e9eae;border-radius:9px;background:rgba(47,79,94,.22);color:#dce7eb;font-size:13px;line-height:1.5}.trip360-note{color:#9aadb8;font-size:10px;line-height:1.5}.trip360-danger{color:#ffb6a9}
-    .trip360-assistant{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0}
+    .trip360-search-results{position:relative;z-index:20;margin:-2px 0 10px;border:1px solid rgba(65,199,225,.35);border-radius:11px;background:#0b1b29;box-shadow:0 10px 28px #0008;overflow:hidden}.trip360-search-results[hidden]{display:none}.trip360-search-option{display:flex;width:100%;flex-direction:column;gap:3px;padding:11px 13px;margin:0;border:0;border-bottom:1px solid rgba(130,170,190,.14);border-radius:0;background:transparent;color:#e5f2f5;text-align:left}.trip360-search-option:last-child{border-bottom:0}.trip360-search-option strong{font-size:12px}.trip360-search-option small,.trip360-search-message{color:#9fb7c2;font-size:10px}.trip360-search-message{padding:12px}.trip360-search-google{display:block;padding:11px 13px;color:#65dff4;font-size:11px;text-decoration:none;border-top:1px solid rgba(130,170,190,.14)}\n    .trip360-assistant{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0}
     .trip360-assistant button{margin:0;min-height:46px}
     .trip360-voice-status{grid-column:1/-1;margin:0;color:#9aadb8;font-size:11px;line-height:1.45}
     .trip360-assistant .is-listening{border-color:#25d9ff;box-shadow:0 0 14px rgba(37,217,255,.28);color:#8eeeff}
@@ -210,13 +210,117 @@
        },{enableHighAccuracy:true,maximumAge:5000,timeout:18000});
      });
    }
-   async function geocode(query) {
-    const url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=cl&q="+encodeURIComponent(query+", Chile");
-    const response=await fetch(url,{headers:{"Accept":"application/json"}});
-    if(!response.ok) throw new Error("No se pudo buscar "+query+".");
-    const rows=await response.json();
-    if(!rows.length) throw new Error("No encontramos: "+query+". Prueba con ciudad o dirección más precisa.");
-    return [Number(rows[0].lat),Number(rows[0].lon)];
+  const selectedPlaces = new Map();
+  const autocompleteTimers = new Map();
+
+  function placeLabel(properties) {
+    const p = properties || {};
+    const primary = p.name || p.street || p.housenumber || "Lugar encontrado";
+    const detail = [p.housenumber && p.street ? p.street : "", p.city || p.locality || p.district, p.state].filter(Boolean).join(", ");
+    return { primary, detail: detail || p.country || "Chile" };
+  }
+
+  async function searchPlaces(query) {
+    const params = new URLSearchParams({ q: query + ", Chile", limit: "7", lang: "es" });
+    if (lastPosition) {
+      params.set("lat", String(lastPosition[0]));
+      params.set("lon", String(lastPosition[1]));
+    }
+    const response = await fetch("https://photon.komoot.io/api/?" + params.toString(), { headers: { "Accept": "application/json" } });
+    if (!response.ok) throw new Error("Servicio de búsqueda temporalmente no disponible.");
+    const data = await response.json();
+    let features = (data.features || []).filter(feature => {
+      const p = feature.properties || {};
+      return !p.countrycode || String(p.countrycode).toLowerCase() === "cl";
+    });
+    if (!features.length) {
+      const fallback = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=7&countrycodes=cl&q=" + encodeURIComponent(query + ", Chile"), { headers: { "Accept": "application/json" } });
+      if (fallback.ok) {
+        const rows = await fallback.json();
+        features = rows.map(row => ({
+          geometry: { coordinates: [Number(row.lon), Number(row.lat)] },
+          properties: { name: row.name || row.display_name, city: row.address?.city || row.address?.town || row.address?.municipality, state: row.address?.state, country: "Chile", countrycode: "cl" }
+        }));
+      }
+    }
+    return features.slice(0, 7);
+  }
+
+  function setupPlaceAutocomplete(input) {
+    if (!input || input.dataset.placeSearchReady === "true") return;
+    input.dataset.placeSearchReady = "true";
+    const panel = document.createElement("div");
+    panel.className = "trip360-search-results";
+    panel.hidden = true;
+    panel.setAttribute("role", "listbox");
+    input.insertAdjacentElement("afterend", panel);
+    const hide = () => { panel.hidden = true; };
+    input.addEventListener("input", () => {
+      selectedPlaces.delete(input.id);
+      const query = input.value.trim();
+      clearTimeout(autocompleteTimers.get(input.id));
+      if (query.length < 3) { hide(); return; }
+      panel.hidden = false;
+      panel.innerHTML = '<div class="trip360-search-message">Buscando lugares y direcciones…</div>';
+      autocompleteTimers.set(input.id, setTimeout(async () => {
+        try {
+          const features = await searchPlaces(query);
+          if (input.value.trim() !== query) return;
+          panel.replaceChildren();
+          if (!features.length) {
+            const empty = document.createElement("div");
+            empty.className = "trip360-search-message";
+            empty.textContent = "No encontramos coincidencias. Prueba con otra forma de escribirlo.";
+            panel.appendChild(empty);
+            const google = document.createElement("a");
+            google.className = "trip360-search-google";
+            google.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
+            google.target = "_blank"; google.rel = "noopener";
+            google.textContent = "Buscar este lugar en Google Maps ↗";
+            panel.appendChild(google);
+            return;
+          }
+          features.forEach(feature => {
+            const coords = feature.geometry?.coordinates || [];
+            const lat = Number(coords[1]), lon = Number(coords[0]);
+            if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+            const label = placeLabel(feature.properties);
+            const option = document.createElement("button");
+            option.type = "button";
+            option.className = "trip360-search-option";
+            option.setAttribute("role", "option");
+            const strong = document.createElement("strong");
+            strong.textContent = label.primary;
+            const small = document.createElement("small");
+            small.textContent = label.detail;
+            option.append(strong, small);
+            option.addEventListener("click", () => {
+              input.value = [label.primary, label.detail].filter(Boolean).join(", ");
+              selectedPlaces.set(input.id, [lat, lon]);
+              hide();
+            });
+            panel.appendChild(option);
+          });
+        } catch (error) {
+          panel.innerHTML = '<div class="trip360-search-message">No se pudo consultar el buscador. Revisa tu conexión e inténtalo otra vez.</div>';
+        }
+      }, 350));
+    });
+    input.addEventListener("focus", () => { if (panel.childElementCount && input.value.trim().length >= 3) panel.hidden = false; });
+    document.addEventListener("click", event => { if (event.target !== input && !panel.contains(event.target)) hide(); });
+  }
+
+  async function geocode(query, inputId) {
+    const selected = inputId && selectedPlaces.get(inputId);
+    if (selected) return selected;
+    const features = await searchPlaces(query);
+    if (!features.length) {
+      const googleUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query + ", Chile");
+      throw new Error("No encontramos «" + query + "». Puedes buscarlo en Google Maps: " + googleUrl);
+    }
+    const coords = features[0].geometry?.coordinates || [];
+    if (!Number.isFinite(Number(coords[0])) || !Number.isFinite(Number(coords[1]))) throw new Error("El resultado no tiene coordenadas válidas. Prueba otra búsqueda.");
+    return [Number(coords[1]), Number(coords[0])];
   }
   function formatDistance(m) { return m>=1000?(m/1000).toFixed(1)+" km":Math.round(m)+" m"; }
   function setStatus(text) { const el=$("trip360Status"); if(el)el.textContent=text; }
@@ -227,10 +331,10 @@
     if(!destination){say("Indica el destino antes de calcular la ruta.");return;}
     const button=$("trip360Calculate");button.disabled=true;setStatus(useGpsOrigin?"Obteniendo tu ubicación GPS...":"Buscando origen y destino...");
     try {
-      const a=useGpsOrigin?await getCurrentCoordinates():await geocode(origin);
+      const a=useGpsOrigin?await getCurrentCoordinates():await geocode(origin,"tripOrigin");
       if(useGpsOrigin)$("tripOrigin").value="Mi ubicación actual";
       setStatus("Buscando destino...");
-      const b=await geocode(destination);
+      const b=await geocode(destination,"tripDestination");
       setStatus("Calculando recorrido...");
       const url="https://router.project-osrm.org/route/v1/driving/"+a[1]+","+a[0]+";"+b[1]+","+b[0]+"?overview=full&geometries=geojson&steps=true&alternatives=true";
       const response=await fetch(url);if(!response.ok)throw new Error("No se pudo calcular la ruta.");
@@ -550,7 +654,7 @@
       <div class="trip360-actions"><button id="trip360Fullscreen" class="secondary-button" type="button">⛶ PANTALLA COMPLETA</button></div>
       <p id="trip360Status" class="trip360-note" role="status" aria-live="polite">Esperando que calcules una ruta.</p>
       <p class="trip360-note trip360-danger">La navegación y alertas necesitan internet y pueden perder precisión o cobertura. El GPS del navegador puede detenerse si el sistema suspende la app en segundo plano. No es un sistema de seguridad certificado ni detecta automáticamente el estado de neumáticos o combustible.</p>`;
-    const submit=form.querySelector('button[type="submit"]');(submit?.parentNode||form).insertBefore(panel,submit||null);
+    setupPlaceAutocomplete($("tripOrigin"));\n    setupPlaceAutocomplete($("tripDestination"));\n    const submit=form.querySelector('button[type="submit"]');(submit?.parentNode||form).insertBefore(panel,submit||null);
     $("trip360BackToSaved").addEventListener("click",()=>{
       if(active) stopTrip();
       const form=$("tripForm"),screen=$("savedTripsScreen");
