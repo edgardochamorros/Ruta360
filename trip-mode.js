@@ -507,11 +507,8 @@
       window.scrollTo({top:0,behavior:"smooth"});
     });
     $("trip360Calculate").addEventListener("click",calculateRoute);
-    $("trip360ViewToggle").addEventListener("click",()=>setMapMode(mapMode==="3d"?"2d":"3d"));
-    $("trip360FollowToggle").addEventListener("click",()=>{followVehicle=!followVehicle;$("trip360FollowToggle").textContent=followVehicle?"SEGUIR VEHÍCULO":"SEGUIMIENTO PAUSADO";if(followVehicle&&lastPosition&&map)map.setView(lastPosition,16);});
     $("trip360Start").addEventListener("click",startTrip);
 
-    $("trip360Recenter").addEventListener("click",()=>{if(map&&lastPosition){map.setView(lastPosition,16);map.invalidateSize();if(lastHeading!==null&&glMap)glMap.easeTo({bearing:lastHeading,pitch:mapMode==="3d"?64:0,duration:350});}else say("Todavía no hay una posición GPS.");});
 
 
     window.addEventListener("pagehide",stopTrip);
