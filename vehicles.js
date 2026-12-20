@@ -43,7 +43,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function renderVehicles(vehicles, user, view) {
     content.innerHTML = `
-      <h3>MI GARAJE</h3>
+      <div class="vehicle-submenu vehicle-submenu-inline"><button type="button" class="secondary-button" data-vehicle-view="register">REGISTRAR VEHÍCULO</button><button type="button" class="secondary-button" data-vehicle-view="maintenance">MIS MANTENIMIENTOS</button><button type="button" class="secondary-button" data-vehicle-view="menu">VOLVER AL MENÚ</button></div>
+      <h3>${view === "register" ? "REGISTRAR VEHÍCULO" : "MIS MANTENIMIENTOS"}</h3>
       <p>Registra tus vehículos y lleva el control de sus servicios y próximos mantenimientos.</p>
       <form id="vehicleForm" class="info-tile">
         <input type="hidden" id="vehicleId">
@@ -84,7 +85,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (view === "register") vehicleForm.addEventListener("submit", saveVehicle);
-    document.getElementById("cancelVehicleEdit").addEventListener("click", loadVehicles);
+    document.getElementById("cancelVehicleEdit").addEventListener("click", () => loadVehicles(currentView));
 
     if (view === "register") list.querySelectorAll("[data-edit]").forEach(button => button.addEventListener("click", () => {
       const v = vehicles.find(item => item.id === button.dataset.edit);
