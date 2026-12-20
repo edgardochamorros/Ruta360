@@ -236,25 +236,41 @@
   function formatDistance(m) { return m>=1000?(m/1000).toFixed(1)+" km":Math.round(m)+" m"; }
   function setStatus(text) { const el=$("trip360Status"); if(el)el.textContent=text; }
 
-  function googleMapsUrl(navigate) {
-    const origin = $("tripOrigin")?.value.trim() || "";
+  function getCurrentGpsOrigin() {
+    return new Promise((resolve, reject) => {
+      if (!navigator.geolocation) return reject(new Error("Este dispositivo no ofrece GPS desde el navegador."));
+      navigator.geolocation.getCurrentPosition(
+        position => resolve(position.coords.latitude + "," + position.coords.longitude),
+        error => reject(new Error(error.code === 1 ? "Permite el acceso a la ubicación GPS para establecer tu origen." : "No se pudo obtener tu ubicación GPS. Activa la ubicación e inténtalo nuevamente.")),
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+      );
+    });
+  }
+  function googleMapsUrl(navigate, gpsOrigin) {
     const destination = $("tripDestination")?.value.trim() || "";
     if (!destination) throw new Error("Selecciona un viaje guardado e indica su destino.");
-    const params = new URLSearchParams({ api: "1", destination, travelmode: "driving" });
-    if (!navigate && origin) params.set("origin", origin);
+    const params = new URLSearchParams({ api: "1", origin: gpsOrigin, destination, travelmode: "driving" });
     if (navigate) params.set("dir_action", "navigate");
     return "https://www.google.com/maps/dir/?" + params.toString();
   }
-  function openGoogleMaps(navigate) {
+  async function openGoogleMaps(navigate) {
+    const button = navigate ? $("trip360Start") : $("trip360Calculate");
+    if (button) button.disabled = true;
     try {
-      const url = googleMapsUrl(navigate);
-      setStatus(navigate ? "Abriendo Google Maps para iniciar la navegación desde tu ubicación GPS." : "Abriendo Google Maps para revisar el recorrido.");
+      setStatus("Obteniendo tu ubicación GPS para establecer el punto de origen...");
+      const gpsOrigin = await getCurrentGpsOrigin();
+      const url = googleMapsUrl(navigate, gpsOrigin);
+      setStatus(navigate ? "Origen GPS confirmado. Abriendo Google Maps para iniciar la navegación." : "Origen GPS confirmado. Abriendo Google Maps para revisar el recorrido.");
       const guidance = $("trip360Guidance");
-      if (guidance) guidance.textContent = navigate ? "Google Maps usará el GPS del teléfono para ofrecer navegación paso a paso y voz cuando estén disponibles." : "Revisa el recorrido en Google Maps. Cuando estés listo, vuelve aquí y completa la lista de seguridad para iniciar.";
+      if (guidance) guidance.textContent = "Punto de origen: tu ubicación GPS actual. Google Maps entregará el recorrido y las indicaciones disponibles.";
       const opened = window.open(url, "_blank");
       if (!opened) window.location.href = url;
       return true;
-    } catch (error) { setStatus(error.message || "No se pudo abrir Google Maps."); say(error.message || "No se pudo abrir Google Maps."); return false; }
+    } catch (error) {
+      setStatus(error.message || "No se pudo abrir Google Maps.");
+      say(error.message || "No se pudo abrir Google Maps.");
+      return false;
+    } finally { if (button) button.disabled = false; }
   }
   function calculateRoute() {
     if (!$("tripDestination")?.value.trim()) { say("Selecciona un viaje guardado e indica su destino."); return; }
