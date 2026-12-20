@@ -9,6 +9,7 @@ document.addEventListener("DOMContentLoaded", () => {
   })[c]);
 
   const fmt = value => Number(value || 0).toLocaleString("es-CL");
+  let currentView = "menu";
   const serviceTypes = [
     "Cambio de aceite","Filtro de aceite","Filtro de aire","Bujías",
     "Cadena y lubricación","Kit de arrastre","Neumáticos","Pastillas de freno",
@@ -21,20 +22,26 @@ document.addEventListener("DOMContentLoaded", () => {
     return data.user;
   }
 
-  async function loadVehicles() {
+  async function loadVehicles(view = currentView) {
+    currentView = view;
+    if (view === "menu") {
+      content.innerHTML = '<p>Administra tu vehículo y consulta sus mantenimientos desde secciones independientes.</p><div class="vehicle-submenu"><button type="button" class="menu-card vehicle-submenu-card" data-vehicle-view="register"><span class="menu-icon">🏍️</span><strong>REGISTRAR VEHÍCULO</strong><small>Agregar o editar los datos de tu vehículo</small></button><button type="button" class="menu-card vehicle-submenu-card" data-vehicle-view="maintenance"><span class="menu-icon">🛠️</span><strong>MIS MANTENIMIENTOS</strong><small>Registrar servicios y revisar historial</small></button></div>';
+      content.querySelectorAll("[data-vehicle-view]").forEach(button => button.addEventListener("click", () => loadVehicles(button.dataset.vehicleView)));
+      return;
+    }
     content.innerHTML = '<div class="info-tile"><strong>MI GARAJE</strong><span>Cargando vehículos y mantenimientos...</span></div>';
     try {
       const user = await getUser();
       const { data, error } = await db.from("vehicles").select("*")
         .eq("user_id", user.id).order("created_at", { ascending:false });
       if (error) throw error;
-      await renderVehicles(data || [], user);
+      await renderVehicles(data || [], user, view);
     } catch (error) {
       content.innerHTML = '<p class="module-note">Error al cargar: '+esc(error.message)+'</p>';
     }
   }
 
-  async function renderVehicles(vehicles, user) {
+  async function renderVehicles(vehicles, user, view) {
     content.innerHTML = `
       <h3>MI GARAJE</h3>
       <p>Registra tus vehículos y lleva el control de sus servicios y próximos mantenimientos.</p>
@@ -61,6 +68,8 @@ document.addEventListener("DOMContentLoaded", () => {
       <h3>VEHÍCULOS REGISTRADOS (${vehicles.length})</h3>
       <div id="vehicleList"></div>`;
 
+    const vehicleForm = document.getElementById("vehicleForm");
+    if (view === "maintenance") vehicleForm.hidden = true;
     const list = document.getElementById("vehicleList");
     if (!vehicles.length) list.innerHTML = '<p class="module-note">Todavía no tienes vehículos registrados.</p>';
     for (const v of vehicles) {
@@ -74,10 +83,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    document.getElementById("vehicleForm").addEventListener("submit", saveVehicle);
+    if (view === "register") vehicleForm.addEventListener("submit", saveVehicle);
     document.getElementById("cancelVehicleEdit").addEventListener("click", loadVehicles);
 
-    list.querySelectorAll("[data-edit]").forEach(button => button.addEventListener("click", () => {
+    if (view === "register") list.querySelectorAll("[data-edit]").forEach(button => button.addEventListener("click", () => {
       const v = vehicles.find(item => item.id === button.dataset.edit);
       if (!v) return;
       $("vehicleId").value=v.id; $("vehicleType").value=v.vehicle_type||"";
@@ -88,12 +97,16 @@ document.addEventListener("DOMContentLoaded", () => {
       $("vehicleForm").scrollIntoView({behavior:"smooth"});
     }));
 
-    list.querySelectorAll("[data-delete]").forEach(button => button.addEventListener("click", async () => {
+    if (view === "register") list.querySelectorAll("[data-delete]").forEach(button => button.addEventListener("click", async () => {
       if (!confirm("¿Eliminar este vehículo y sus registros de mantenimiento?")) return;
       const { error } = await db.from("vehicles").delete()
         .eq("id",button.dataset.delete).eq("user_id",user.id);
       if (error) alert("No se pudo eliminar: "+error.message); else loadVehicles();
     }));
+
+    if (view === "register") list.querySelectorAll(".maintenance-section").forEach(section => section.hidden = true);
+    if (view === "maintenance") list.querySelectorAll(".vehicle-actions").forEach(actions => actions.hidden = true);
+    content.querySelectorAll("[data-vehicle-view]").forEach(button => button.addEventListener("click", () => loadVehicles(button.dataset.vehicleView)));
 
     list.querySelectorAll("[data-enable-maintenance-push]").forEach(button =>
       button.addEventListener("click", async () => {
