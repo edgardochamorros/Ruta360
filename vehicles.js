@@ -270,6 +270,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.addEventListener("click", event => {
     const card=event.target.closest(".menu-card[data-section='vehiculo']");
-    if(card) setTimeout(loadVehicles,0);
+    if(card) setTimeout(() => loadVehicles("menu"),0);
   });
 });
