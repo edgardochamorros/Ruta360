@@ -9,7 +9,7 @@ if (!window.supabase?.createClient) {
     auth: {
       // Sesión persistente gratuita en el almacenamiento local del dispositivo.
       storage: window.localStorage,
-      storageKey: "ruta360-auth-v1",
+      storageKey: "sb-pmhrctvhglccrveascde-auth-token",
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true
