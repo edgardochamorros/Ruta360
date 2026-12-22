@@ -10,6 +10,43 @@ document.addEventListener("DOMContentLoaded", () => {
   const forgotPassword = $("forgotPassword");
   let authMode = "login";
   let busy = false;
+  let activeUserId = null;
+  let restoredStateForUser = null;
+  const APP_STATE_PREFIX = "ruta360:app-state:v1:";
+  const RADIO_STATE_PREFIX = "ruta360:radio-state:v1:";
+  function readLocalState(key) {
+    try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (_) { return null; }
+  }
+  function writeLocalState(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (error) {
+      console.warn("RUTA 360: no se pudo guardar el estado local.", error);
+    }
+  }
+  function saveAppState(extra = {}) {
+    if (!activeUserId || appScreen.hidden) return;
+    const moduleKey = $("moduleView")?.hidden ? null :
+      Object.keys(modules).find(key => modules[key].title === $("moduleTitle")?.textContent) || null;
+    const tripView = moduleKey === "viajes" && $("savedTripsScreen")
+      ? ($("savedTripsScreen").hidden ? "manage" : "select") : "manage";
+    writeLocalState(APP_STATE_PREFIX + activeUserId, {
+      view: moduleKey ? "module" : "home",
+      module: moduleKey,
+      tripView,
+      scrollY: window.scrollY || 0,
+      updatedAt: Date.now(),
+      ...extra
+    });
+  }
+  function restoreAppState(user) {
+    const saved = readLocalState(APP_STATE_PREFIX + user.id);
+    if (!saved || !saved.module || !modules[saved.module] || saved.view !== "module") {
+      showHome();
+      return;
+    }
+    openModule(saved.module, saved.tripView === "select" ? "select" : "manage");
+    const scrollY = Number(saved.scrollY) || 0;
+    requestAnimationFrame(() => window.scrollTo({ top: scrollY, behavior: "instant" }));
+  }
   // Brújula real del dispositivo: solo muestra rumbo cuando el sensor lo entrega.
   const compassRose = $("compassRose");
   const compassStatus = $("compassStatus");
@@ -1091,11 +1128,23 @@ document.addEventListener("DOMContentLoaded", () => {
   function initializeRadio() {
     if ($("radioJoin")?.dataset.ready || !$("radioJoin")) return;
     $("radioJoin").dataset.ready = "1";
+    const radioCodeInput = $("radioRoomCode");
+    const radioStorageKey = RADIO_STATE_PREFIX + activeUserId;
+    const savedRadio = readLocalState(radioStorageKey);
+    if (savedRadio?.code && radioCodeInput) {
+      radioCodeInput.value = String(savedRadio.code).slice(0, 6).toUpperCase();
+      radioMessage("Canal anterior recuperado: " + radioCodeInput.value + ". Pulsa CONECTAR para restablecer la radio.");
+    }
+    radioCodeInput?.addEventListener("input", () => {
+      const code = radioCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      writeLocalState(radioStorageKey, { code, savedAt: Date.now() });
+    });
     $("radioGenerate").addEventListener("click", () => {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const bytes = new Uint8Array(6);
       crypto.getRandomValues(bytes);
-      $("radioRoomCode").value = Array.from(bytes, byte => chars[byte % chars.length]).join("");
+      radioCodeInput.value = Array.from(bytes, byte => chars[byte % chars.length]).join("");
+      radioCodeInput.dispatchEvent(new Event("input", { bubbles: true }));
     });
     $("radioJoin").addEventListener("click", radioConnect);
     $("radioLeave").addEventListener("click", () => radioDisconnect());
@@ -1460,14 +1509,27 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   window.addEventListener("online", () => updateConnectionIndicator(!appScreen.hidden));
   window.addEventListener("offline", () => updateConnectionIndicator(!appScreen.hidden));
+  window.addEventListener("pagehide", () => saveAppState({ scrollY: window.scrollY || 0 }));
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") saveAppState({ scrollY: window.scrollY || 0 });
+  });
 
   function showApp(user) {
+    if (!user?.id) return;
+    // Evita que INITIAL_SESSION o una renovación de token reinicie la pantalla actual.
+    if (activeUserId === user.id && !appScreen.hidden) {
+      $("sessionStatus").textContent = user.email ? user.email.toUpperCase() : "SESIÓN ACTIVA";
+      updateHeaderDriverAvatar(user);
+      updateConnectionIndicator(true);
+      return;
+    }
+    activeUserId = user.id;
     authScreen.hidden = true;
     appScreen.hidden = false;
-    $("sessionStatus").textContent = user?.email ? user.email.toUpperCase() : "SESIÓN ACTIVA";
+    $("sessionStatus").textContent = user.email ? user.email.toUpperCase() : "SESIÓN ACTIVA";
     updateHeaderDriverAvatar(user);
     updateConnectionIndicator(true);
-    showHome();
+    restoreAppState(user);
     // Al tocar la notificación, volver directamente a la ficha SOS después de autenticar.
     if(new URLSearchParams(window.location.search).get("sosFicha")==="1"){
       openModule("emergencia");
@@ -1476,6 +1538,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function showAuth() {
+    activeUserId = null;
+    restoredStateForUser = null;
     appScreen.hidden = true;
     authScreen.hidden = false;
     updateConnectionIndicator(false);
@@ -1485,6 +1549,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function showHome() {
     $("homeView").hidden = false;
     $("moduleView").hidden = true;
+    saveAppState({ view: "home", module: null, scrollY: 0 });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -1510,6 +1575,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (key === "asistencia") initializeAssistance();
     if (key === "lugares") initializePlaces();
     if (key === "reportes") { initializeOfficialRoadAlerts(); initializeRoadReports(); }
+    saveAppState({ view: "module", module: key, tripView });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 

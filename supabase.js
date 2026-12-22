@@ -5,7 +5,16 @@ const SUPABASE_ANON_KEY = "sb_publishable_1W2q6dMTHd77Ux2xUU1c-Q_MVLXQav6";
 if (!window.supabase?.createClient) {
   console.error("No se pudo cargar la biblioteca de Supabase.");
 } else {
-  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: {
+      // Sesión persistente gratuita en el almacenamiento local del dispositivo.
+      storage: window.localStorage,
+      storageKey: "ruta360-auth-v1",
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true
+    }
+  });
 
   async function comprobarConexion() {
     const { error } = await supabaseClient.auth.getSession();
