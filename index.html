@@ -31,7 +31,7 @@
         <label for="authEmail">Correo electrónico</label>
         <input id="authEmail" name="email" type="email" autocomplete="email" placeholder="tu@correo.com" required>
         <label for="authPassword">Contraseña</label>
-        <input id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="Tu contraseña" minlength="6" required>
+        <div class="password-field"><input id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="Tu contraseña" minlength="6" required><button id="togglePasswordVisibility" class="password-toggle" type="button" aria-label="Mostrar contraseña" aria-pressed="false" title="Mostrar contraseña">👁</button></div>
         <button id="authSubmit" class="primary-button auth-submit" type="submit">INICIAR SESIÓN</button>
       </form>
       <button id="forgotPassword" class="text-button" type="button">¿Olvidaste tu contraseña?</button>
