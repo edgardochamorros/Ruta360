@@ -1,5 +1,5 @@
 /* RUTA 360 - Service Worker */
-const CACHE_NAME = "ruta360-v46-continuity";
+const CACHE_NAME = "ruta360-v47-google-places-password";
 const APP_FILES = [
   "./","./index.html","./style.css","./style_additions.css",
   "./app.js","./sos-push.js","./sos-whatsapp.js","./supabase.js","./vehicles.js","./trip-mode.js","./manifest.json",
