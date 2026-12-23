@@ -1,5 +1,5 @@
 /* RUTA 360 - Service Worker */
-const CACHE_NAME = "ruta360-v48-google-places-live";
+const CACHE_NAME = "ruta360-v49-radio-ice-fix";
 const APP_FILES = [
   "./","./index.html","./style.css","./style_additions.css",
   "./app.js","./sos-push.js","./sos-whatsapp.js","./supabase.js","./vehicles.js","./trip-mode.js","./manifest.json",
