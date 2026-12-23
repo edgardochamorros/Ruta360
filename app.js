@@ -197,7 +197,7 @@ document.addEventListener("DOMContentLoaded", () => {
       <section class="community-groups"><div class="alerts-feed-heading"><h3>MIS GRUPOS</h3><button id="routeGroupsRefresh" class="secondary-button" type="button">↻ ACTUALIZAR</button></div><div id="routeGroupsList" class="alerts-list"><p class="module-note">Cargando grupos...</p></div></section>
       <p class="module-note">Comparte el código solo con las personas que quieras invitar. La ubicación de cada integrante no se comparte automáticamente.</p>` },
     radio: { icon: "📡", title: "Radio de ruta", html: `
-      <p>Comunicación de voz en tiempo real para coordinar viajes grupales. Funciona por internet; no reemplaza una radio VHF física ni las comunicaciones de emergencia.</p>
+      <p>COMUNICADOR DE VOZ POR INTERNET (VoIP). Permite hablar con otros usuarios de RUTA 360 mediante el micrófono del teléfono. NO se conecta a radios VHF/UHF físicas ni transmite por frecuencias de radio.</p>
       <section class="radio-console">
         <div class="radio-console-top"><span class="radio-live-dot"></span><span id="radioStatus">RADIO DESCONECTADA</span><span class="radio-tech">EN RUTA · VOZ IP</span></div>
         <div class="radio-room-create">
@@ -213,7 +213,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="radio-members"><h3>INTEGRANTES CONECTADOS <span id="radioMemberCount">0</span></h3><ul id="radioMemberList"><li>Conéctate a un canal para comenzar.</li></ul><div id="radioAudioPlayers" hidden></div></div>
         <p id="radioFeedback" class="module-note" role="status" aria-live="polite">Crea un canal o ingresa un código compartido.</p>
       </section>
-      <div class="warning-panel"><strong>Importante para la seguridad</strong><span>Requiere internet, HTTPS y permiso de micrófono. La conexión puede fallar con redes restrictivas porque esta primera versión no incluye un servidor TURN. El código no es una contraseña ni garantiza privacidad: compártelo solo con tu grupo. No la uses como único medio para pedir ayuda ni mientras conduces si distrae tu atención.</span></div>` },
+      <div class="warning-panel"><strong>Importante para la seguridad</strong><span>Este módulo es VOZ IP, no VHF: necesita internet, HTTPS y permiso de micrófono. No incluye servidor TURN; algunas redes móviles, Wi-Fi corporativas o NAT restrictivos pueden impedir conectar el audio. El código del canal no es una contraseña ni garantiza privacidad: compártelo solo con tu grupo. El audio puede ser simultáneo entre integrantes; todavía no hay control inteligente de turno de palabra. No es un medio de emergencia y no lo manipules mientras conduces.</span></div>` },
     perfil: { icon: "👤", title: "Mi perfil de conductor", html: `
       <p>Administra tus datos personales y de contacto. Tu información queda privada en tu cuenta.</p>
       <form id="profileForm" class="data-form"><h3>DATOS DEL CONDUCTOR</h3><div class="profile-avatar-box"><img id="profileAvatarPreview" alt="Foto de perfil" hidden><div id="profileAvatarFallback" class="profile-avatar-fallback">👤</div><label for="profileAvatarFile">FOTOGRAFÍA DE PERFIL</label><input id="profileAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG o WEBP · máximo 5 MB. La foto se guarda de forma privada en tu cuenta.</small><p id="profileAvatarFeedback" class="module-note" role="status" aria-live="polite"></p></div><label for="profileName">Nombre completo</label><input id="profileName" maxlength="120"><label for="profilePhone">Teléfono</label><input id="profilePhone" type="tel" maxlength="30"><label for="profileCity">Ciudad o región</label><input id="profileCity" maxlength="100"><label for="profileEmergencyName">Contacto de emergencia</label><input id="profileEmergencyName" maxlength="120"><label for="profileEmergencyPhone">Teléfono del contacto</label><input id="profileEmergencyPhone" type="tel" maxlength="30"><button class="primary-button" type="submit">GUARDAR MI PERFIL</button><p id="profileFeedback" class="module-note" role="status"></p></form>` },
@@ -998,9 +998,13 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       } else if (signal.type === "candidate") {
         const pc = state.peers.get(peerId);
-        if (!pc) return;
-        if (pc.remoteDescription) await pc.addIceCandidate(signal.candidate);
-        else state.pendingCandidates.set(peerId, [...(state.pendingCandidates.get(peerId) || []), signal.candidate]);
+        // Los candidatos ICE pueden llegar antes que la oferta por la red.
+        // Se guardan incluso si todavía no existe RTCPeerConnection para ese integrante.
+        if (!pc || !pc.remoteDescription) {
+          state.pendingCandidates.set(peerId, [...(state.pendingCandidates.get(peerId) || []), signal.candidate]);
+          return;
+        }
+        await pc.addIceCandidate(signal.candidate);
       }
     } catch (error) {
       console.warn("RUTA 360 radio signaling:", error);
