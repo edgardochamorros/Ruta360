@@ -560,3 +560,13 @@ button:disabled,.button:disabled{filter:saturate(.45);opacity:.55;box-shadow:non
 .places-google-result .place-result-actions a:hover {
   background: rgba(0,255,240,.10);
 }
+
+/* ===== LUGARES SEGUROS · TARJETAS GOOGLE PLACES ===== */
+.places-live-result { align-items:flex-start; }
+.place-result-meta { display:flex; flex-wrap:wrap; gap:9px; align-items:center; margin-top:8px; }
+.place-distance { color:#e5faff; font-size:11px; font-weight:700; }
+.places-source { color:#8ba8ba; font-size:9px; letter-spacing:.6px; }
+.place-result-actions .place-directions { display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:10px 14px; border:1px solid rgba(0,255,240,.48); border-radius:9px; color:#00fff0; background:rgba(0,255,240,.07); font-size:11px; }
+.place-result-actions .place-directions:hover { background:rgba(0,255,240,.15); }
+.places-loading { display:inline-block; width:14px; height:14px; margin-right:9px; border:2px solid rgba(0,255,240,.25); border-top-color:#00fff0; border-radius:50%; vertical-align:-2px; animation:places-spin .8s linear infinite; }
+@keyframes places-spin { to { transform:rotate(360deg); } }
