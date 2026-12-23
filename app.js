@@ -1255,7 +1255,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     $("placesManualSearch").addEventListener("click", () => { if (!$("placesManual").value.trim()) { $("placesManual").focus(); $("placesStatus").textContent = "Escribe una ciudad o un sector para buscar."; return; } placesSearch(); });
     $("placesManual").addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); $("placesManualSearch").click(); } });
-    document.querySelectorAll("[data-place-category]").forEach(button => button.addEventListener("click", () => { placesActiveCategory = button.dataset.placeCategory in PLACE_CATEGORIES ? button.dataset.placeCategory : "all"; document.querySelectorAll("[data-place-category]").forEach(item => item.classList.toggle("is-active", item === button)); if (placesPosition || $("placesManual").value.trim()) placesSearch(); else { placesFound = []; placesRender(); $("placesStatus").textContent = "Categoría seleccionada. Activa tu ubicación para buscar."; } }));
+    document.querySelectorAll("[data-place-category]").forEach(button => button.addEventListener("click", () => { placesActiveCategory = button.dataset.placeCategory in PLACE_CATEGORIES ? button.dataset.placeCategory : "all"; $("placesManual").value = ""; document.querySelectorAll("[data-place-category]").forEach(item => item.classList.toggle("is-active", item === button)); if (placesPosition) placesSearch(); else { placesFound = []; placesRender(); $("placesStatus").textContent = "Categoría seleccionada. Activa tu ubicación para buscar."; } }));
     placesRender();
   }
   // ALERTAS OFICIALES AUTOMÁTICAS · servicio público ArcGIS del MOP
