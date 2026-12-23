@@ -8,6 +8,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const authSubmit = $("authSubmit");
   const toggleAuthMode = $("toggleAuthMode");
   const forgotPassword = $("forgotPassword");
+  const togglePasswordVisibility = $("togglePasswordVisibility");
+  const authPassword = $("authPassword");
   let authMode = "login";
   let busy = false;
   let activeUserId = null;
@@ -1189,97 +1191,77 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   const PLACE_CATEGORIES = {
-    fuel: { label: "Combustible", icon: "⛽", tags: ['node(around:RADIUS,LAT,LON)["amenity"="fuel"];','way(around:RADIUS,LAT,LON)["amenity"="fuel"];','relation(around:RADIUS,LAT,LON)["amenity"="fuel"];'] },
-    workshop: { label: "Taller", icon: "🔧", tags: ['nwr(around:RADIUS,LAT,LON)["shop"="car_repair"];','nwr(around:RADIUS,LAT,LON)["craft"="car_repair"];','nwr(around:RADIUS,LAT,LON)["amenity"="car_repair"];'] },
-    health: { label: "Centro de salud", icon: "🏥", tags: ['nwr(around:RADIUS,LAT,LON)["amenity"~"^(hospital|clinic|doctors)$"];','nwr(around:RADIUS,LAT,LON)["healthcare"~"^(hospital|clinic|doctor|centre)$"];'] },
-    pharmacy: { label: "Farmacia", icon: "💊", tags: ['nwr(around:RADIUS,LAT,LON)["amenity"="pharmacy"];'] },
-    rest: { label: "Descanso / estacionamiento", icon: "🅿️", tags: ['nwr(around:RADIUS,LAT,LON)["highway"="rest_area"];','nwr(around:RADIUS,LAT,LON)["amenity"~"^(parking|toilets|shelter)$"];','nwr(around:RADIUS,LAT,LON)["tourism"="picnic_site"];'] },
-    emergency: { label: "Emergencia", icon: "🚨", tags: ['nwr(around:RADIUS,LAT,LON)["amenity"~"^(police|fire_station)$"];'] }
+    all: { label: "Lugares útiles", query: "lugares útiles y servicios públicos" },
+    fuel: { label: "Combustible", query: "estaciones de servicio combustible" },
+    workshop: { label: "Talleres", query: "taller mecánico motocicletas vulcanización" },
+    health: { label: "Salud", query: "hospitales centros médicos urgencias" },
+    pharmacy: { label: "Farmacias", query: "farmacias" },
+    rest: { label: "Descanso", query: "áreas de descanso estacionamientos públicos" },
+    emergency: { label: "Emergencias", query: "Carabineros de Chile comisarías Bomberos hospitales urgencias" }
   };
-  let placesItems = [];
   let placesActiveCategory = "all";
-  function placesDistance(a,b,c,d) {
-    const rad = n => n * Math.PI / 180;
-    const x = Math.sin(rad(c-a)/2)**2 + Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(rad(d-b)/2)**2;
-    return 6371 * 2 * Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+  let placesReference = null;
+  function placesMapsUrl(reference) {
+    const category = PLACE_CATEGORIES[placesActiveCategory] || PLACE_CATEGORIES.all;
+    const query = category.query + (reference ? " cerca de " + reference : "");
+    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
   }
-  function placesEscape(value) { return escapeTripText(value || "Servicio sin nombre"); }
   function placesRender() {
-    const box=$("placesResults"), count=$("placesCount"); if(!box||!count) return;
-    const filtered=placesItems.filter(item=>placesActiveCategory==="all"||item.category===placesActiveCategory);
-    count.textContent=filtered.length+" LUGARES";
-    if(!filtered.length) { box.innerHTML='<div class="places-empty">No encontramos lugares en esta categoría dentro del radio consultado. Prueba otra categoría o amplía la búsqueda en Google Maps.</div>'; return; }
-    box.innerHTML=filtered.map(item=>{
-      const km=item.distance<1?Math.round(item.distance*1000)+" m":item.distance.toFixed(1)+" km";
-      const address=[item.tags["addr:street"],item.tags["addr:housenumber"],item.tags["addr:city"]].filter(Boolean).join(" ");
-      const map="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(item.name+" "+(address||"") )+"&query_place_id=";
-      const osm="https://www.openstreetmap.org/"+item.type+"/"+item.id;
-      return '<article class="place-result"><div class="place-result-icon">'+item.icon+'</div><div class="place-result-main"><strong>'+placesEscape(item.name)+'</strong><span>'+placesEscape(item.label)+(address?' · '+placesEscape(address):'')+'</span><small>'+km+(item.tags.opening_hours?' · '+placesEscape(item.tags.opening_hours):'')+'</small><div class="place-result-actions"><a href="'+map+'" target="_blank" rel="noopener noreferrer">CÓMO LLEGAR ↗</a><a href="'+osm+'" target="_blank" rel="noopener noreferrer">DATOS OSM ↗</a></div></div></article>';
-    }).join("");
+    const box = $("placesResults"), count = $("placesCount");
+    if (!box || !count) return;
+    const category = PLACE_CATEGORIES[placesActiveCategory] || PLACE_CATEGORIES.all;
+    count.textContent = category.label.toUpperCase();
+    if (!placesReference) {
+      box.innerHTML = '<div class="places-empty">Activa tu ubicación o escribe una ciudad. Google Maps mostrará los establecimientos disponibles para la categoría elegida.</div>';
+      return;
+    }
+    const url = placesMapsUrl(placesReference);
+    box.innerHTML = '<article class="place-result places-google-result"><div class="place-result-icon">📍</div><div class="place-result-main"><strong>Resultados de Google Maps</strong><span>' + placesEscape(category.label) + ' · ' + placesEscape(placesReference) + '</span><small>Los nombres, ubicaciones, reseñas y horarios se consultan directamente en Google Maps.</small><div class="place-result-actions"><a href="' + url + '" target="_blank" rel="noopener noreferrer">VER LUGARES EN GOOGLE MAPS ↗</a></div></div></article>';
   }
-  async function placesSearch(lat,lon) {
-    const status=$("placesStatus"), box=$("placesResults"), button=$("placesLocate");
-    if(status) status.textContent="Buscando servicios en un radio de 15 km...";
-    if(box) box.innerHTML='<div class="places-empty">Consultando el mapa colaborativo...</div>';
-    if(button) button.disabled=true;
-    try {
-      const statements=Object.entries(PLACE_CATEGORIES).flatMap(([key,category])=>category.tags.map(tag=>tag.replaceAll("RADIUS","15000").replaceAll("LAT",String(lat)).replaceAll("LON",String(lon))));
-      const query='[out:json][timeout:25];('+statements.join("")+');out center tags;';
-      let payload=null, lastError=null;
-      for(const endpoint of ["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"]) {
-        try {
-          const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8","Accept":"application/json"},body:"data="+encodeURIComponent(query)});
-          if(!response.ok) throw new Error("Servidor de mapas respondió HTTP "+response.status);
-          const raw=await response.text();
-          const trimmed=raw.trim();
-          if(!trimmed || trimmed.startsWith("<") || !trimmed.startsWith("{")) {
-            throw new Error("El servidor de mapas devolvió XML o una respuesta no JSON.");
-          }
-          payload=JSON.parse(trimmed);
-          if(!payload || !Array.isArray(payload.elements)) throw new Error("La respuesta del mapa no tiene el formato esperado.");
-          break;
-        } catch(error) { lastError=error; payload=null; }
-      }
-      if(!payload) throw new Error("El servicio de mapas está temporalmente ocupado o devolvió un formato inválido. Inténtalo en unos minutos o usa la búsqueda manual.");
-      const categories=Object.keys(PLACE_CATEGORIES);
-      placesItems=(payload.elements||[]).map(el=>{
-        const tags=el.tags||{};
-        let category=tags.amenity==="fuel"?"fuel":tags.shop==="car_repair"||tags.craft==="car_repair"||tags.amenity==="car_repair"?"workshop":tags.amenity==="pharmacy"?"pharmacy":["hospital","clinic","doctors"].includes(tags.amenity)||["hospital","clinic","doctor","centre"].includes(tags.healthcare)?"health":["rest_area"].includes(tags.highway)||["parking","toilets","shelter"].includes(tags.amenity)||tags.tourism==="picnic_site"?"rest":["police","fire_station"].includes(tags.amenity)?"emergency":null;
-        if(!category) return null;
-        const p=el.lat!=null?{lat:el.lat,lon:el.lon}:el.center;
-        if(!p) return null;
-        const meta=PLACE_CATEGORIES[category];
-        return {id:el.id,type:el.type,name:tags.name||tags.brand||tags.operator||meta.label,label:meta.label,icon:meta.icon,category,tags,distance:placesDistance(lat,lon,p.lat,p.lon)};
-      }).filter(Boolean);
-      const seen=new Set(); placesItems=placesItems.filter(item=>{const key=item.type+item.id;if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>a.distance-b.distance);
-      placesRender();
-      if(status) status.textContent=placesItems.length+" lugares encontrados en un radio aproximado de 15 km. Datos de OpenStreetMap.";
-    } catch(error) {
-      if(status) status.textContent=error.message||"No fue posible consultar los lugares.";
-      if(box) box.innerHTML='<div class="places-empty">No se pudo completar la búsqueda. Comprueba tu conexión o utiliza la búsqueda manual.</div>';
-    } finally { if(button) button.disabled=false; }
+  function placesEscape(value) {
+    return String(value || "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   }
   function initializePlaces() {
-    const locate=$("placesLocate"); if(!locate||locate.dataset.ready) return; locate.dataset.ready="1";
-    locate.addEventListener("click",()=>{
-      if(!navigator.geolocation){$("placesStatus").textContent="Tu navegador no permite acceder al GPS. Usa la búsqueda manual.";return;}
-      locate.disabled=true;$("placesStatus").textContent="Solicitando permiso de ubicación...";
-      navigator.geolocation.getCurrentPosition(pos=>placesSearch(pos.coords.latitude,pos.coords.longitude),err=>{
-        locate.disabled=false;$("placesStatus").textContent=err.code===1?"Permiso de ubicación denegado. Puedes buscar una ciudad manualmente.":"No se pudo obtener tu ubicación. Activa el GPS e inténtalo nuevamente.";
-      },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+    const locate = $("placesLocate");
+    if (!locate || locate.dataset.ready) return;
+    locate.dataset.ready = "1";
+    locate.addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        $("placesStatus").textContent = "Este navegador no permite acceder al GPS. Escribe una ciudad o sector.";
+        return;
+      }
+      locate.disabled = true;
+      $("placesStatus").textContent = "Solicitando tu ubicación GPS...";
+      navigator.geolocation.getCurrentPosition(pos => {
+        placesReference = pos.coords.latitude.toFixed(6) + ", " + pos.coords.longitude.toFixed(6);
+        $("placesStatus").textContent = "Ubicación obtenida. Pulsa «Ver lugares en Google Maps» para consultar los resultados cercanos.";
+        placesRender();
+        locate.disabled = false;
+      }, err => {
+        locate.disabled = false;
+        $("placesStatus").textContent = err.code === 1
+          ? "Permiso de ubicación denegado. Puedes buscar una ciudad manualmente."
+          : "No se pudo obtener tu ubicación. Activa el GPS o busca una ciudad.";
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
     });
-    $("placesManualSearch").addEventListener("click",()=>{
-      const q=$("placesManual").value.trim();
-      if(!q){$("placesManual").focus();return;}
-      window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent("estaciones combustible talleres hospitales farmacias zonas descanso "+q),"_blank","noopener");
-      $("placesStatus").textContent="Abriendo servicios para: "+q;
-    });
-    $("placesManual").addEventListener("keydown",e=>{if(e.key==="Enter"){$("placesManualSearch").click();}});
-    document.querySelectorAll("[data-place-category]").forEach(button=>button.addEventListener("click",()=>{
-      placesActiveCategory=button.dataset.placeCategory;
-      document.querySelectorAll("[data-place-category]").forEach(b=>b.classList.toggle("is-active",b===button));
+    $("placesManualSearch").addEventListener("click", () => {
+      const query = $("placesManual").value.trim();
+      if (!query) { $("placesManual").focus(); return; }
+      placesReference = query;
+      $("placesStatus").textContent = "Búsqueda preparada para " + query + ". Abre Google Maps para ver los resultados.";
       placesRender();
-    }));
+    });
+    $("placesManual").addEventListener("keydown", event => {
+      if (event.key === "Enter") $("placesManualSearch").click();
+    });
+    document.querySelectorAll("[data-place-category]").forEach(button => {
+      button.addEventListener("click", () => {
+        placesActiveCategory = button.dataset.placeCategory in PLACE_CATEGORIES ? button.dataset.placeCategory : "all";
+        document.querySelectorAll("[data-place-category]").forEach(item => item.classList.toggle("is-active", item === button));
+        placesRender();
+      });
+    });
+    placesRender();
   }
 
   // ALERTAS OFICIALES AUTOMÁTICAS · servicio público ArcGIS del MOP
@@ -1487,6 +1469,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function setAuthMode(mode) {
     authMode = mode;
+    if (authPassword && togglePasswordVisibility) {
+      authPassword.type = "password";
+      togglePasswordVisibility.textContent = "👁";
+      togglePasswordVisibility.setAttribute("aria-label", "Mostrar contraseña");
+      togglePasswordVisibility.title = "Mostrar contraseña";
+      togglePasswordVisibility.setAttribute("aria-pressed", "false");
+    }
     $("authTitle").textContent = mode === "login" ? "Bienvenido de nuevo" : "Crea tu cuenta";
     $("authDescription").textContent = mode === "login"
       ? "Inicia sesión para entrar a tu centro de control."
@@ -1580,6 +1569,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   toggleAuthMode.addEventListener("click", () => setAuthMode(authMode === "login" ? "signup" : "login"));
+  if (togglePasswordVisibility && authPassword) {
+    togglePasswordVisibility.addEventListener("click", () => {
+      const show = authPassword.type === "password";
+      authPassword.type = show ? "text" : "password";
+      togglePasswordVisibility.textContent = show ? "🙈" : "👁";
+      togglePasswordVisibility.setAttribute("aria-label", show ? "Ocultar contraseña" : "Mostrar contraseña");
+      togglePasswordVisibility.title = show ? "Ocultar contraseña" : "Mostrar contraseña";
+      togglePasswordVisibility.setAttribute("aria-pressed", String(show));
+    });
+  }
 
   authForm.addEventListener("submit", async (event) => {
     event.preventDefault();
