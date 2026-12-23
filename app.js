@@ -272,10 +272,10 @@ document.addEventListener("DOMContentLoaded", () => {
       </section>
       <p class="module-note">La ubicación se solicita solo cuando tocas “Usar mi ubicación”. RUTA 360 abre los resultados en Google Maps; no verifica disponibilidad ni calidad de los proveedores.</p>` },
     lugares: { icon: "📍", title: "Lugares seguros", html: `
-      <p>Encuentra servicios reales registrados en OpenStreetMap cerca de tu posición. La información depende de los datos disponibles y puede estar incompleta.</p>
+      <p>Encuentra establecimientos y servicios de Google Maps sin salir de RUTA 360. Google Maps solo se abrirá cuando selecciones «Cómo llegar».</p>
       <section class="places-console">
         <div class="places-location-bar"><button id="placesLocate" class="primary-button" type="button">📍 BUSCAR CERCA DE MÍ</button><span id="placesStatus" class="module-note" role="status" aria-live="polite">Activa tu ubicación para descubrir lugares próximos.</span></div>
-        <div class="places-search-row"><input id="placesManual" type="search" maxlength="120" placeholder="Buscar una ciudad o sector en Google Maps"><button id="placesManualSearch" class="secondary-button" type="button">BUSCAR</button></div>
+        <div class="places-search-row"><input id="placesManual" type="search" maxlength="120" placeholder="Buscar un lugar, ciudad o sector"><button id="placesManualSearch" class="secondary-button" type="button">BUSCAR</button></div>
         <div class="places-categories" role="group" aria-label="Categorías de lugares">
           <button class="place-filter is-active" data-place-category="all" type="button">Todos</button>
           <button class="place-filter" data-place-category="fuel" type="button">⛽ Combustible</button>
@@ -287,7 +287,7 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
         <div class="places-results-head"><strong id="placesCount">0 LUGARES</strong><span>ORDENADOS POR DISTANCIA</span></div>
         <div id="placesResults" class="places-results"><div class="places-empty">Pulsa “Buscar cerca de mí” para cargar lugares cercanos.</div></div>
-        <p class="module-note">Los resultados son referenciales. Confirma horarios, disponibilidad y condiciones del servicio antes de desplazarte. En una emergencia, llama a los números oficiales; no dependas de este buscador.</p>
+        <p class="module-note">Fuente: Google Maps. La distancia es una estimación en línea recta desde tu GPS. Confirma horarios y disponibilidad. En una emergencia, llama a los servicios oficiales.</p>
       </section>` },
     reportes: { icon: "⚠️", title: "Alertas en carretera", html: `
       <p>Comparte información útil y consulta reportes recientes de la comunidad en todo Chile.</p>
@@ -1191,79 +1191,73 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   const PLACE_CATEGORIES = {
-    all: { label: "Lugares útiles", query: "lugares útiles y servicios públicos" },
-    fuel: { label: "Combustible", query: "estaciones de servicio combustible" },
-    workshop: { label: "Talleres", query: "taller mecánico motocicletas vulcanización" },
-    health: { label: "Salud", query: "hospitales centros médicos urgencias" },
-    pharmacy: { label: "Farmacias", query: "farmacias" },
-    rest: { label: "Descanso", query: "áreas de descanso estacionamientos públicos" },
-    emergency: { label: "Emergencias", query: "Carabineros de Chile comisarías Bomberos hospitales urgencias" }
+    all: { label: "Lugares seguros", icon: "📍", query: "Carabineros de Chile, Bomberos, hospitales, urgencias, estaciones de servicio, talleres mecánicos, farmacias y áreas de descanso" },
+    fuel: { label: "Combustible", icon: "⛽", query: "estaciones de servicio y combustible" },
+    workshop: { label: "Talleres", icon: "🔧", query: "talleres mecánicos, talleres de motocicletas y vulcanización" },
+    health: { label: "Salud", icon: "🏥", query: "hospitales, clínicas y centros de urgencia" },
+    pharmacy: { label: "Farmacias", icon: "💊", query: "farmacias" },
+    rest: { label: "Descanso", icon: "🅿️", query: "áreas de descanso, estacionamientos públicos y paradores" },
+    emergency: { label: "Emergencias", icon: "🚨", query: "Carabineros de Chile, comisarías, Bomberos y servicios de urgencia" }
   };
   let placesActiveCategory = "all";
-  let placesReference = null;
-  function placesMapsUrl(reference) {
-    const category = PLACE_CATEGORIES[placesActiveCategory] || PLACE_CATEGORIES.all;
-    const query = category.query + (reference ? " cerca de " + reference : "");
-    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
+  let placesPosition = null;
+  let placesFound = [];
+  let placesBusy = false;
+  function placesEscape(value) { return String(value || "").replace(/[&<>"\']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","\'":"&#39;"}[char])); }
+  function placesDistanceKm(a, b) {
+    const rad = value => value * Math.PI / 180;
+    const dLat = rad(b.latitude - a.latitude), dLng = rad(b.longitude - a.longitude);
+    const x = Math.sin(dLat/2)**2 + Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(dLng/2)**2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+  }
+  function placesNavigationUrl(place) {
+    const p = place.location || {}, params = new URLSearchParams({ api: "1", destination: p.latitude + "," + p.longitude, travelmode: "driving" });
+    if (place.id) params.set("destination_place_id", place.id);
+    return "https://www.google.com/maps/dir/?" + params.toString();
   }
   function placesRender() {
-    const box = $("placesResults"), count = $("placesCount");
-    if (!box || !count) return;
+    const box = $("placesResults"), count = $("placesCount"); if (!box || !count) return;
     const category = PLACE_CATEGORIES[placesActiveCategory] || PLACE_CATEGORIES.all;
-    count.textContent = category.label.toUpperCase();
-    if (!placesReference) {
-      box.innerHTML = '<div class="places-empty">Activa tu ubicación o escribe una ciudad. Google Maps mostrará los establecimientos disponibles para la categoría elegida.</div>';
-      return;
-    }
-    const url = placesMapsUrl(placesReference);
-    box.innerHTML = '<article class="place-result places-google-result"><div class="place-result-icon">📍</div><div class="place-result-main"><strong>Resultados de Google Maps</strong><span>' + placesEscape(category.label) + ' · ' + placesEscape(placesReference) + '</span><small>Los nombres, ubicaciones, reseñas y horarios se consultan directamente en Google Maps.</small><div class="place-result-actions"><a href="' + url + '" target="_blank" rel="noopener noreferrer">VER LUGARES EN GOOGLE MAPS ↗</a></div></div></article>';
+    count.textContent = placesBusy ? "BUSCANDO…" : placesFound.length + " RESULTADOS";
+    if (placesBusy) { box.innerHTML = '<div class="places-empty"><span class="places-loading"></span>Consultando lugares cercanos…</div>'; return; }
+    if (!placesFound.length) { box.innerHTML = '<div class="places-empty">Activa tu ubicación y pulsa «Buscar cerca de mí», o escribe una ciudad o sector.</div>'; return; }
+    box.innerHTML = placesFound.map(place => {
+      const name = place.displayName?.text || "Lugar sin nombre", address = place.formattedAddress || "Dirección no disponible";
+      const type = place.primaryTypeDisplayName?.text || category.label;
+      const km = placesPosition && place.location ? placesDistanceKm(placesPosition, place.location) : null;
+      const distance = km === null ? "" : '<span class="place-distance">' + (km < 1 ? Math.round(km*1000) + " m" : km.toFixed(1).replace(".",",") + " km") + " de distancia</span>";
+      return '<article class="place-result places-live-result"><div class="place-result-icon">' + category.icon + '</div><div class="place-result-main"><strong>' + placesEscape(name) + '</strong><span>' + placesEscape(address) + '</span><small>' + placesEscape(type) + '</small><div class="place-result-meta">' + distance + '<span class="places-source">DATOS: GOOGLE MAPS</span></div><div class="place-result-actions"><a class="place-directions" href="' + placesNavigationUrl(place) + '" target="_blank" rel="noopener noreferrer">CÓMO LLEGAR ↗</a></div></div></article>';
+    }).join("");
   }
-  function placesEscape(value) {
-    return String(value || "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+  async function placesSearch() {
+    if (placesBusy) return;
+    const category = PLACE_CATEGORIES[placesActiveCategory] || PLACE_CATEGORIES.all;
+    const manual = $("placesManual")?.value.trim() || "", query = manual || category.query;
+    if (!placesPosition && !manual) { $("placesStatus").textContent = "Activa tu ubicación GPS o escribe una ciudad o sector."; return; }
+    placesBusy = true; placesFound = []; $("placesStatus").textContent = "Buscando lugares para mostrar resultados dentro de RUTA 360…"; placesRender();
+    const locate = $("placesLocate"), search = $("placesManualSearch"); if (locate) locate.disabled = true; if (search) search.disabled = true;
+    try {
+      const response = await fetch("/api/places", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query, latitude: placesPosition?.latitude ?? null, longitude: placesPosition?.longitude ?? null }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "No se pudo consultar Google Places.");
+      placesFound = Array.isArray(data.places) ? data.places : [];
+      if (placesPosition) placesFound.sort((a,b) => placesDistanceKm(placesPosition,a.location)-placesDistanceKm(placesPosition,b.location));
+      $("placesStatus").textContent = placesFound.length ? placesFound.length + " lugares encontrados. Selecciona uno para iniciar la navegación." : "No encontramos lugares en este sector. Prueba otra categoría o ubicación.";
+    } catch (error) { $("placesStatus").textContent = error.message || "No se pudo completar la búsqueda. Inténtalo nuevamente."; }
+    finally { placesBusy = false; if (locate) locate.disabled = false; if (search) search.disabled = false; placesRender(); }
   }
   function initializePlaces() {
-    const locate = $("placesLocate");
-    if (!locate || locate.dataset.ready) return;
-    locate.dataset.ready = "1";
+    const locate = $("placesLocate"); if (!locate || locate.dataset.ready) return; locate.dataset.ready = "1";
     locate.addEventListener("click", () => {
-      if (!navigator.geolocation) {
-        $("placesStatus").textContent = "Este navegador no permite acceder al GPS. Escribe una ciudad o sector.";
-        return;
-      }
-      locate.disabled = true;
-      $("placesStatus").textContent = "Solicitando tu ubicación GPS...";
-      navigator.geolocation.getCurrentPosition(pos => {
-        placesReference = pos.coords.latitude.toFixed(6) + ", " + pos.coords.longitude.toFixed(6);
-        $("placesStatus").textContent = "Ubicación obtenida. Pulsa «Ver lugares en Google Maps» para consultar los resultados cercanos.";
-        placesRender();
-        locate.disabled = false;
-      }, err => {
-        locate.disabled = false;
-        $("placesStatus").textContent = err.code === 1
-          ? "Permiso de ubicación denegado. Puedes buscar una ciudad manualmente."
-          : "No se pudo obtener tu ubicación. Activa el GPS o busca una ciudad.";
-      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+      if (!navigator.geolocation) { $("placesStatus").textContent = "Este navegador no permite acceder al GPS. Escribe una ciudad o sector."; return; }
+      locate.disabled = true; $("placesStatus").textContent = "Solicitando tu ubicación GPS…";
+      navigator.geolocation.getCurrentPosition(pos => { placesPosition = { latitude: pos.coords.latitude, longitude: pos.coords.longitude }; $("placesStatus").textContent = "Ubicación obtenida. Buscando lugares cercanos…"; placesSearch(); }, err => { locate.disabled = false; $("placesStatus").textContent = err.code === 1 ? "Permiso de ubicación denegado. Puedes escribir una ciudad o sector." : "No se pudo obtener tu ubicación. Activa el GPS e inténtalo nuevamente."; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
     });
-    $("placesManualSearch").addEventListener("click", () => {
-      const query = $("placesManual").value.trim();
-      if (!query) { $("placesManual").focus(); return; }
-      placesReference = query;
-      $("placesStatus").textContent = "Búsqueda preparada para " + query + ". Abre Google Maps para ver los resultados.";
-      placesRender();
-    });
-    $("placesManual").addEventListener("keydown", event => {
-      if (event.key === "Enter") $("placesManualSearch").click();
-    });
-    document.querySelectorAll("[data-place-category]").forEach(button => {
-      button.addEventListener("click", () => {
-        placesActiveCategory = button.dataset.placeCategory in PLACE_CATEGORIES ? button.dataset.placeCategory : "all";
-        document.querySelectorAll("[data-place-category]").forEach(item => item.classList.toggle("is-active", item === button));
-        placesRender();
-      });
-    });
+    $("placesManualSearch").addEventListener("click", () => { if (!$("placesManual").value.trim()) { $("placesManual").focus(); $("placesStatus").textContent = "Escribe una ciudad o un sector para buscar."; return; } placesSearch(); });
+    $("placesManual").addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); $("placesManualSearch").click(); } });
+    document.querySelectorAll("[data-place-category]").forEach(button => button.addEventListener("click", () => { placesActiveCategory = button.dataset.placeCategory in PLACE_CATEGORIES ? button.dataset.placeCategory : "all"; document.querySelectorAll("[data-place-category]").forEach(item => item.classList.toggle("is-active", item === button)); if (placesPosition || $("placesManual").value.trim()) placesSearch(); else { placesFound = []; placesRender(); $("placesStatus").textContent = "Categoría seleccionada. Activa tu ubicación para buscar."; } }));
     placesRender();
   }
-
   // ALERTAS OFICIALES AUTOMÁTICAS · servicio público ArcGIS del MOP
   const MOP_ROAD_ALERTS_URL = "https://rest-sit.mop.gob.cl/arcgis/rest/services/IDE_MOP/INFRA_MOP_ONEMI/MapServer/0/query";
   function officialDate(value){
